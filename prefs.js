@@ -1,28 +1,32 @@
-import Adw from 'gi://Adw';
-import Gtk from 'gi://Gtk';
-import Gio from 'gi://Gio';
+// Local compatibility port for libadwaita 1.1 / GNOME Shell 42.
+imports.gi.versions.Gtk = '4.0';
+imports.gi.versions.Adw = '1';
+const {Adw, Gtk, Gio} = imports.gi;
+const ExtensionUtils = imports.misc.extensionUtils;
 
-import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+function init() {}
 
-export default class CodexUsagePreferences extends ExtensionPreferences {
-    fillPreferencesWindow(window) {
-        const settings = this.getSettings();
+function fillPreferencesWindow(window) {
+        const settings = ExtensionUtils.getSettings();
 
         const page = new Adw.PreferencesPage({
-            title: 'Codex Usage Settings',
+            title: 'Codex 사용량 설정',
             icon_name: 'preferences-system-symbolic',
         });
         window.add(page);
 
         const generalGroup = new Adw.PreferencesGroup({
-            title: 'General',
-            description: 'Configure the Codex Usage extension',
+            title: '일반',
+            description: 'Codex 사용량 표시를 설정합니다',
         });
         page.add(generalGroup);
 
-        const refreshRow = new Adw.SpinRow({
-            title: 'Refresh Interval',
-            subtitle: 'How often to refresh usage data (in seconds)',
+        const refreshRow = new Adw.ActionRow({
+            title: '새로고침 간격',
+            subtitle: '사용량을 자동으로 갱신하는 간격(초)',
+        });
+        const refreshSpin = new Gtk.SpinButton({
+            valign: Gtk.Align.CENTER,
             adjustment: new Gtk.Adjustment({
                 lower: 10,
                 upper: 600,
@@ -33,28 +37,30 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         });
         settings.bind(
             'refresh-interval',
-            refreshRow,
+            refreshSpin,
             'value',
             Gio.SettingsBindFlags.DEFAULT
         );
+        refreshRow.add_suffix(refreshSpin);
+        refreshRow.activatable_widget = refreshSpin;
         generalGroup.add(refreshRow);
 
         const displayGroup = new Adw.PreferencesGroup({
-            title: 'Panel Display',
-            description: 'Configure how usage is shown in the top panel',
+            title: '상단 표시줄',
+            description: '5시간·주간 사용 가능량의 표시 방법을 설정합니다',
         });
         page.add(displayGroup);
 
         const displayModeRow = new Adw.ComboRow({
-            title: 'Display Mode',
-            subtitle: 'Show usage as a ring, text percentage, progress bar, or both',
+            title: '표시 방식',
+            subtitle: '5시간 사용 가능량을 원형 게이지, 숫자 또는 막대로 표시합니다',
         });
 
         const displayModeModel = new Gtk.StringList();
-        displayModeModel.append('Ring + Percentage');
-        displayModeModel.append('Text (percentage)');
-        displayModeModel.append('Progress Bar');
-        displayModeModel.append('Bar + Percentage');
+        displayModeModel.append('원형 게이지 + 백분율');
+        displayModeModel.append('백분율');
+        displayModeModel.append('진행 막대');
+        displayModeModel.append('막대 + 백분율');
         displayModeRow.set_model(displayModeModel);
 
         const currentMode = settings.get_string('display-mode');
@@ -72,38 +78,14 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
 
         displayGroup.add(displayModeRow);
 
-        const panelWindowRow = new Adw.ComboRow({
-            title: 'Panel Reflects',
-            subtitle: 'Choose the usage window used for panel color and percentage',
-        });
-
-        const panelWindowModel = new Gtk.StringList();
-        panelWindowModel.append('Most constrained');
-        panelWindowModel.append('5-hour window');
-        panelWindowModel.append('7-day window');
-        panelWindowRow.set_model(panelWindowModel);
-
-        const currentPanelWindow = settings.get_string('panel-window');
-        panelWindowRow.set_selected(currentPanelWindow === 'primary' ? 1
-            : currentPanelWindow === 'secondary' ? 2
-                : 0);
-
-        panelWindowRow.connect('notify::selected', () => {
-            const selected = panelWindowRow.get_selected();
-            const windows = ['max', 'primary', 'secondary'];
-            settings.set_string('panel-window', windows[selected]);
-        });
-
-        displayGroup.add(panelWindowRow);
-
         const usageDisplayRow = new Adw.ComboRow({
-            title: 'Usage Values',
-            subtitle: 'Show consumed usage or remaining allowance',
+            title: '표시할 값',
+            subtitle: '남은 사용 가능량 또는 사용한 양을 표시합니다',
         });
 
         const usageDisplayModel = new Gtk.StringList();
-        usageDisplayModel.append('Used');
-        usageDisplayModel.append('Remaining');
+        usageDisplayModel.append('사용한 양');
+        usageDisplayModel.append('남은 양');
         usageDisplayRow.set_model(usageDisplayModel);
 
         const currentUsageDisplay = settings.get_string('usage-display');
@@ -117,13 +99,13 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         displayGroup.add(usageDisplayRow);
 
         const iconStyleRow = new Adw.ComboRow({
-            title: 'Icon Style',
-            subtitle: 'Use a color or monochrome icon in the panel',
+            title: '아이콘 색상',
+            subtitle: '상단 표시줄 아이콘을 컬러 또는 단색으로 표시합니다',
         });
 
         const iconStyleModel = new Gtk.StringList();
-        iconStyleModel.append('Color');
-        iconStyleModel.append('Monochrome');
+        iconStyleModel.append('컬러');
+        iconStyleModel.append('단색');
         iconStyleRow.set_model(iconStyleModel);
 
         const currentStyle = settings.get_string('icon-style');
@@ -136,66 +118,56 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
 
         displayGroup.add(iconStyleRow);
 
-        const showIconRow = new Adw.SwitchRow({
-            title: 'Show Icon',
-            subtitle: 'Display the Codex icon in the top bar',
+        const showIconRow = makeSwitchRow({
+            title: '아이콘 표시',
+            subtitle: '상단 표시줄에 Codex 아이콘을 표시합니다',
         });
         settings.bind(
             'show-icon',
-            showIconRow,
+            showIconRow._toggle,
             'active',
             Gio.SettingsBindFlags.DEFAULT
         );
         displayGroup.add(showIconRow);
 
-        const showTierRow = new Adw.SwitchRow({
-            title: 'Show Tier',
-            subtitle: 'Display the detected plan or CODEX fallback in the top bar',
-        });
-        settings.bind(
-            'show-tier',
-            showTierRow,
-            'active',
-            Gio.SettingsBindFlags.DEFAULT
-        );
-        displayGroup.add(showTierRow);
-
         const menuGroup = new Adw.PreferencesGroup({
-            title: 'Menu',
-            description: 'Configure what the dropdown menu shows',
+            title: '메뉴',
+            description: '드롭다운 메뉴에 표시할 항목을 설정합니다',
         });
         page.add(menuGroup);
 
-        const additionalLimitsRow = new Adw.SwitchRow({
-            title: 'Show Additional Limits',
-            subtitle: 'Display model-specific limits (e.g. GPT-5.3-Codex-Spark) in the menu',
+        const additionalLimitsRow = makeSwitchRow({
+            title: '모델별 추가 한도 표시',
+            subtitle: '모델별 한도(예: GPT-5.3-Codex-Spark)를 메뉴에 표시합니다',
         });
         settings.bind(
             'show-additional-limits',
-            additionalLimitsRow,
+            additionalLimitsRow._toggle,
             'active',
             Gio.SettingsBindFlags.DEFAULT
         );
         menuGroup.add(additionalLimitsRow);
 
         const networkGroup = new Adw.PreferencesGroup({
-            title: 'Network',
-            description: 'Configure network settings',
+            title: '네트워크',
+            description: '네트워크 연결을 설정합니다',
         });
         page.add(networkGroup);
 
-        const proxyRow = new Adw.EntryRow({
-            title: 'Proxy URL',
-            show_apply_button: true,
+        const proxyRow = new Adw.ActionRow({title: '프록시 주소'});
+        const proxyEntry = new Gtk.Entry({
+            text: settings.get_string('proxy-url'),
+            valign: Gtk.Align.CENTER,
+            hexpand: true,
         });
-        proxyRow.set_text(settings.get_string('proxy-url'));
-        proxyRow.connect('apply', () => {
-            settings.set_string('proxy-url', proxyRow.get_text());
+        proxyEntry.connect('activate', () => {
+            settings.set_string('proxy-url', proxyEntry.get_text());
         });
+        proxyRow.add_suffix(proxyEntry);
         networkGroup.add(proxyRow);
 
         const proxyHint = new Gtk.Label({
-            label: 'Example: http://localhost:11809 (leave empty for no proxy)',
+            label: '예: http://localhost:11809 (사용하지 않으면 비워 두세요)',
             xalign: 0,
             css_classes: ['dim-label', 'caption'],
             margin_start: 12,
@@ -203,4 +175,12 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         });
         networkGroup.add(proxyHint);
     }
+
+function makeSwitchRow(params) {
+    const row = new Adw.ActionRow(params);
+    const toggle = new Gtk.Switch({valign: Gtk.Align.CENTER});
+    row.add_suffix(toggle);
+    row.activatable_widget = toggle;
+    row._toggle = toggle;
+    return row;
 }

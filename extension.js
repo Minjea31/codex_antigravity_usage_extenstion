@@ -1,17 +1,12 @@
-import GLib from 'gi://GLib';
-import GObject from 'gi://GObject';
-import Gio from 'gi://Gio';
-import Soup from 'gi://Soup';
-import St from 'gi://St';
-import Clutter from 'gi://Clutter';
-import Pango from 'gi://Pango';
-import Cairo from 'cairo';
-
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
-import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-
-import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+// Local compatibility port for GNOME Shell 42 (Ubuntu 22.04).
+imports.gi.versions.Soup = '2.4';
+const {GLib, GObject, Gio, Soup, St, Clutter, Pango} = imports.gi;
+const Cairo = imports.cairo;
+const Main = imports.ui.main;
+const PanelMenu = imports.ui.panelMenu;
+const PopupMenu = imports.ui.popupMenu;
+const ExtensionUtils = imports.misc.extensionUtils;
+const Me = ExtensionUtils.getCurrentExtension();
 
 const USAGE_API_URL = 'https://chatgpt.com/backend-api/wham/usage';
 const RESET_CREDITS_API_URL = 'https://chatgpt.com/backend-api/wham/rate-limit-reset-credits';
@@ -24,7 +19,8 @@ const FIVE_HOUR_SECONDS = 5 * 3600;
 const SEVEN_DAY_SECONDS = 7 * 24 * 3600;
 
 function severity(util) {
-    if (util >= 90)
+    // Use actual consumption: 80% used means 20% remaining.
+    if (util >= 80)
         return 'usage-critical';
     if (util >= 75)
         return 'usage-high';
@@ -32,7 +28,7 @@ function severity(util) {
 }
 
 function severityRgb(util) {
-    if (util >= 90)
+    if (util >= 80)
         return [0.88, 0.11, 0.14];
     if (util >= 75)
         return [1.0, 0.47, 0.0];
@@ -47,15 +43,15 @@ function colorRgb(c) {
 function humanDuration(seconds, sep = ' ') {
     const s = Math.max(0, Math.floor(seconds));
     if (s < 60)
-        return `${s}s`;
+        return `${s}초`;
     const mins = Math.round(s / 60);
     if (mins < 60)
-        return `${mins}m`;
+        return `${mins}분`;
     const hrs = Math.floor(mins / 60);
     if (hrs < 24)
-        return `${hrs}h${sep}${mins % 60}m`;
+        return `${hrs}시간${sep}${mins % 60}분`;
     const days = Math.floor(hrs / 24);
-    return `${days}d${sep}${hrs % 24}h`;
+    return `${days}일${sep}${hrs % 24}시간`;
 }
 
 function relativeReset(iso) {
@@ -64,8 +60,8 @@ function relativeReset(iso) {
         return '';
     const diff = target - Date.now();
     if (diff <= 0)
-        return 'resetting...';
-    return `resets in ${humanDuration(diff / 1000)}`;
+        return '초기화 중…';
+    return `${humanDuration(diff / 1000)} 후 초기화`;
 }
 
 function expiresIn(iso) {
@@ -74,8 +70,8 @@ function expiresIn(iso) {
         return '';
     const diff = target - Date.now();
     if (diff <= 0)
-        return 'expired';
-    return `expires in ${humanDuration(diff / 1000)}`;
+        return '만료됨';
+    return `${humanDuration(diff / 1000)} 후 만료`;
 }
 
 function projectedUtil(util, resetsAtIso, totalSeconds) {
@@ -154,8 +150,8 @@ class Meter {
         this.root.add_child(this._note);
     }
 
-    setValue(util, caption, colorUtil = util, displayValue = util, displaySuffix = 'used', note = null) {
-        const clamped = Math.max(0, Math.min(100, util));
+    setValue(util, caption, colorUtil = util, displayValue = util, displaySuffix = '사용', note = null) {
+        const clamped = Math.max(0, Math.min(100, displayValue));
         this._pct.text = `${displayValue.toFixed(1)}% ${displaySuffix}`;
         this._fill.set_width(Math.round((clamped / 100) * TRACK_WIDTH));
         this._fill.style_class = `codex-fill ${severity(colorUtil)}`;
@@ -262,7 +258,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
         this._countdownTimer = null;
 
         const box = new St.BoxLayout({style_class: 'codex-panel'});
-        const iconPath = GLib.build_filenamev([this._extensionPath, 'codex-icon-22.png']);
+        const iconPath = GLib.build_filenamev([this._extensionPath, 'usage-symbolic.svg']);
         this._icon = new St.Icon({
             gicon: Gio.icon_new_for_string(iconPath),
             style_class: 'codex-panel-icon',
@@ -270,23 +266,25 @@ class CodexUsageIndicator extends PanelMenu.Button {
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._ring = new Ring();
+        this._weeklyRing = new Ring();
         this._panelBar = new PanelBar();
         this._label = new St.Label({
             text: '...',
             y_align: Clutter.ActorAlign.CENTER,
             style_class: 'codex-panel-pct',
         });
-        this._panelTier = new St.Label({
-            text: 'CODEX',
+        this._weeklyLabel = new St.Label({
+            text: 'weekly -',
             y_align: Clutter.ActorAlign.CENTER,
-            style_class: 'codex-panel-tier',
+            style_class: 'codex-panel-pct',
         });
 
         box.add_child(this._icon);
         box.add_child(this._ring);
         box.add_child(this._panelBar.root);
         box.add_child(this._label);
-        box.add_child(this._panelTier);
+        box.add_child(this._weeklyRing);
+        box.add_child(this._weeklyLabel);
         this.add_child(box);
 
         this._createMenu();
@@ -312,8 +310,6 @@ class CodexUsageIndicator extends PanelMenu.Button {
                 this._renderFromLastUsage();
             } else if (key === 'show-additional-limits') {
                 this._renderFromLastUsage();
-            } else if (key === 'panel-window' || key === 'show-tier') {
-                this._renderPanel();
             }
         });
 
@@ -328,10 +324,15 @@ class CodexUsageIndicator extends PanelMenu.Button {
 
     _updateDisplayMode() {
         const mode = this._settings.get_string('display-mode');
-        this._ring.visible = mode === 'ring';
-        this._panelBar.root.visible = mode === 'bar' || mode === 'both';
-        this._label.visible = mode === 'text' || mode === 'both' || mode === 'ring';
-        this._panelTier.visible = this._settings.get_boolean('show-tier');
+        const showPrimary = !this._isProAccount();
+        this._ring.visible = showPrimary && mode === 'ring';
+        this._weeklyRing.visible = mode === 'ring';
+        this._panelBar.root.visible = showPrimary && (mode === 'bar' || mode === 'both');
+        this._label.visible = showPrimary && (mode === 'text' || mode === 'both' || mode === 'ring');
+    }
+
+    _isProAccount() {
+        return this._lastUsage?.tier?.startsWith('PRO') ?? false;
     }
 
     _updateIconVisibility() {
@@ -356,12 +357,12 @@ class CodexUsageIndicator extends PanelMenu.Button {
     }
 
     _createSession() {
-        const session = new Soup.Session();
+        const session = new Soup.Session({timeout: 30});
         const proxyUrl = this._settings.get_string('proxy-url').trim();
 
         if (proxyUrl !== '') {
             const proxyResolver = Gio.SimpleProxyResolver.new(proxyUrl, null);
-            session.set_proxy_resolver(proxyResolver);
+            session.proxy_resolver = proxyResolver;
         }
 
         return session;
@@ -387,7 +388,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
 
         const header = new St.BoxLayout({style_class: 'codex-header'});
         const logo = new St.Icon({
-            gicon: Gio.icon_new_for_string(GLib.build_filenamev([this._extensionPath, 'codex-icon-22.png'])),
+            gicon: Gio.icon_new_for_string(GLib.build_filenamev([this._extensionPath, 'usage-symbolic.svg'])),
             style_class: 'codex-logo',
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -401,7 +402,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
             style_class: 'codex-title',
         });
         this._subtitle = new St.Label({
-            text: 'usage monitor',
+            text: '사용량 모니터',
             style_class: 'codex-subtitle',
         });
         who.add_child(this._title);
@@ -417,12 +418,12 @@ class CodexUsageIndicator extends PanelMenu.Button {
         root.add_child(header);
 
         root.add_child(new St.Label({
-            text: 'USAGE LIMITS',
+            text: '사용 가능량',
             style_class: 'codex-section-label',
         }));
 
-        this._fiveHourMeter = new Meter('5-hour window');
-        this._weeklyMeter = new Meter('7-day window');
+        this._fiveHourMeter = new Meter('5시간 한도');
+        this._weeklyMeter = new Meter('주간 한도');
         root.add_child(this._fiveHourMeter.root);
         root.add_child(this._weeklyMeter.root);
 
@@ -431,7 +432,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
         root.add_child(this._additionalBox);
 
         root.add_child(new St.Label({
-            text: 'PENDING RESETS',
+            text: '보유 초기화권',
             style_class: 'codex-section-label',
         }));
         this._resetList = new St.BoxLayout({
@@ -449,7 +450,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
 
         const actions = new St.BoxLayout({style_class: 'codex-actions'});
         const openUsage = new St.Button({
-            label: 'Usage page',
+            label: '사용량 페이지 열기',
             style_class: 'codex-button codex-button-primary',
             x_expand: true,
             can_focus: true,
@@ -465,7 +466,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
 
         const footer = new St.BoxLayout({style_class: 'codex-footer'});
         this._lastUpdatedLabel = new St.Label({
-            text: 'Loading...',
+            text: '불러오는 중…',
             style_class: 'codex-updated',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
@@ -473,7 +474,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
         footer.add_child(this._lastUpdatedLabel);
 
         const settingsButton = new St.Button({
-            label: 'Settings',
+            label: '설정',
             style_class: 'codex-footer-button',
             can_focus: true,
             reactive: true,
@@ -486,7 +487,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
         footer.add_child(settingsButton);
 
         const refreshButton = new St.Button({
-            label: 'Refresh',
+            label: '새로고침',
             style_class: 'codex-footer-button',
             can_focus: true,
             reactive: true,
@@ -537,7 +538,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
                 const accountId = tokens.account_id ?? null;
 
                 if (!accessToken) {
-                    this._setUnavailableState('-', 'Login required');
+                    this._setUnavailableState('-', '로그인이 필요합니다');
                     this._updateLastCheckedLabel(false);
                     return;
                 }
@@ -545,7 +546,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
                 this._fetchUsage(accessToken, accountId);
             } catch (e) {
                 console.error('Codex Usage: Failed to read auth:', e.message);
-                this._setUnavailableState('-', 'No auth');
+                this._setUnavailableState('-', '로그인 정보를 찾을 수 없습니다');
                 this._updateLastCheckedLabel(false);
             }
         });
@@ -563,16 +564,14 @@ class CodexUsageIndicator extends PanelMenu.Button {
     _fetchUsage(accessToken, accountId) {
         const message = this._newApiMessage(USAGE_API_URL, accessToken, accountId);
 
-        this._session.send_and_read_async(
+        this._session.queue_message(
             message,
-            GLib.PRIORITY_DEFAULT,
-            null,
             (session, result) => {
                 try {
-                    const bytes = session.send_and_read_finish(result);
+                    const bytes = result.response_body.flatten();
 
                     if (message.status_code !== 200) {
-                        this._setUnavailableState('!', `HTTP ${message.status_code}`);
+                        this._setUnavailableState('!', `서버 오류 (HTTP ${message.status_code})`);
                         this._updateLastCheckedLabel(false);
                         return;
                     }
@@ -581,14 +580,14 @@ class CodexUsageIndicator extends PanelMenu.Button {
                     const data = JSON.parse(decoder.decode(bytes.get_data()));
 
                     if (!data.rate_limit) {
-                        this._setUnavailableState('-', 'No data');
+                        this._setUnavailableState('-', '사용량 정보가 없습니다');
                         this._updateLastCheckedLabel(true);
                         return;
                     }
                     this._fetchResetCredits(accessToken, accountId, this._normalizeApiResponse(data));
                 } catch (e) {
                     console.error('Codex Usage: API request failed:', e.message);
-                    this._setUnavailableState('!', 'API failed');
+                    this._setUnavailableState('!', '사용량을 불러오지 못했습니다');
                     this._updateLastCheckedLabel(false);
                 }
             }
@@ -598,20 +597,18 @@ class CodexUsageIndicator extends PanelMenu.Button {
     _fetchResetCredits(accessToken, accountId, usage) {
         const message = this._newApiMessage(RESET_CREDITS_API_URL, accessToken, accountId);
 
-        this._session.send_and_read_async(
+        this._session.queue_message(
             message,
-            GLib.PRIORITY_DEFAULT,
-            null,
             (session, result) => {
                 try {
-                    const bytes = session.send_and_read_finish(result);
+                    const bytes = result.response_body.flatten();
                     if (message.status_code === 200) {
                         const decoder = new TextDecoder('utf-8');
                         const data = JSON.parse(decoder.decode(bytes.get_data()));
                         usage.resetCreditDetails = (data.credits ?? [])
                             .filter(credit => credit?.status === 'available')
                             .map(credit => ({
-                                title: credit.title || 'Full reset',
+                                title: '전체 한도 초기화권',
                                 expiresAt: credit.expires_at ?? null,
                             }));
                     }
@@ -625,6 +622,8 @@ class CodexUsageIndicator extends PanelMenu.Button {
     }
 
     _normalizeWindow(win) {
+        if (!win)
+            return null;
         return {
             utilization: this._usedPercent(win?.used_percent),
             resets_at: win?.reset_at
@@ -642,7 +641,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
             additional: (data.additional_rate_limits ?? [])
                 .filter(entry => entry?.rate_limit)
                 .map(entry => ({
-                    name: `${entry.limit_name ?? 'additional'}`.toUpperCase(),
+                    name: `${entry.limit_name ?? '추가 한도'}`.toUpperCase(),
                     primary: this._normalizeWindow(entry.rate_limit.primary_window),
                     secondary: this._normalizeWindow(entry.rate_limit.secondary_window),
                 })),
@@ -654,7 +653,10 @@ class CodexUsageIndicator extends PanelMenu.Button {
         this._lastUsage = null;
         this._label.set_text(label);
         this._label.style_class = 'codex-panel-pct usage-high';
+        this._weeklyLabel.text = 'weekly -';
+        this._weeklyLabel.style_class = 'codex-panel-pct';
         this._ring.setUnknown();
+        this._weeklyRing.setUnknown();
         this._panelBar.setUnknown();
         this._fiveHourMeter.setMuted(detail);
         this._weeklyMeter.setMuted('-');
@@ -670,8 +672,8 @@ class CodexUsageIndicator extends PanelMenu.Button {
         this._lastUsage = data;
         this._error.visible = false;
         this._tierPill.text = data.tier;
-        this._panelTier.text = data.tier;
-        this._subtitle.text = data.tier === 'CODEX' ? 'usage monitor' : `${data.tier} limits`;
+        this._subtitle.text = this._usageDisplayMode() === 'remaining'
+            ? '남은 사용 가능량' : '사용한 양';
 
         this._updateUsageTitles();
         this._applyWindow(this._fiveHourMeter, data.primary, FIVE_HOUR_SECONDS);
@@ -700,8 +702,8 @@ class CodexUsageIndicator extends PanelMenu.Button {
                 text: limit.name,
                 style_class: 'codex-section-label',
             }));
-            const fiveHour = new Meter('5-hour window');
-            const weekly = new Meter('7-day window');
+            const fiveHour = new Meter('5시간 한도');
+            const weekly = new Meter('주간 한도');
             this._applyWindow(fiveHour, limit.primary, FIVE_HOUR_SECONDS);
             this._applyWindow(weekly, limit.secondary, SEVEN_DAY_SECONDS);
             this._additionalBox.add_child(fiveHour.root);
@@ -718,25 +720,25 @@ class CodexUsageIndicator extends PanelMenu.Button {
         const util = this._usedPercent(win.utilization);
         const proj = projectedUtil(util, win.resets_at, totalSeconds);
         const display = this._displayPercent(util);
-        const displaySuffix = this._usageDisplayMode() === 'remaining' ? 'remaining' : 'used';
+        const displaySuffix = this._usageDisplayMode() === 'remaining' ? '남음' : '사용';
         const caption = win.resets_at ? relativeReset(win.resets_at)
-            : (util > 0 ? '' : 'not used yet');
+            : (util > 0 ? '' : '아직 사용하지 않았습니다');
 
         const exhaust = exhaustSeconds(util, win.resets_at, totalSeconds);
         let note = null;
         if (exhaust !== null) {
-            note = {text: `burning fast - out in ~${humanDuration(exhaust)} at this rate`, warn: true};
+            note = {text: `현재 속도라면 약 ${humanDuration(exhaust)} 후 소진됩니다`, warn: true};
         } else if (Math.round(proj) > Math.round(util)) {
             const pace = Math.min(100, Math.round(proj));
-            let text = `at this rate you'll hit ~${pace}% by reset`;
+            let text = `현재 속도라면 초기화 전까지 약 ${pace}%를 사용합니다`;
             if (proj > 0 && proj < 75) {
                 const headroom = 100 / proj;
-                text += ` - you can push ~${headroom >= 10 ? Math.round(headroom) : headroom.toFixed(1)}x harder`;
+                text += ` · 약 ${headroom >= 10 ? Math.round(headroom) : headroom.toFixed(1)}배 더 사용할 여유가 있습니다`;
             }
             note = {text, warn: severity(proj) !== 'usage-low'};
         }
 
-        meter.setValue(util, caption, proj, display, displaySuffix, note);
+        meter.setValue(util, caption, util, display, displaySuffix, note);
     }
 
     _addResetRow(name, value) {
@@ -755,14 +757,14 @@ class CodexUsageIndicator extends PanelMenu.Button {
 
     _updateResetSummary(data) {
         if (!data.resetCredits) {
-            this._setResetListEmpty('none banked');
+            this._setResetListEmpty('보유한 초기화권이 없습니다');
             return;
         }
 
         this._resetList.destroy_all_children();
         const details = data.resetCreditDetails ?? [];
         if (details.length === 0) {
-            this._addResetRow('banked resets', `${data.resetCredits} available`);
+            this._addResetRow('보유 초기화권', `${data.resetCredits}개 사용 가능`);
             return;
         }
 
@@ -778,44 +780,35 @@ class CodexUsageIndicator extends PanelMenu.Button {
         }));
     }
 
-    _panelWindow() {
-        const u = this._lastUsage;
-        if (!u)
-            return null;
-        switch (this._settings.get_string('panel-window')) {
-        case 'secondary':
-            return {win: u.secondary, total: SEVEN_DAY_SECONDS};
-        case 'max': {
-            const primaryProj = projectedUtil(u.primary?.utilization ?? -1, u.primary?.resets_at, FIVE_HOUR_SECONDS);
-            const secondaryProj = projectedUtil(u.secondary?.utilization ?? -1, u.secondary?.resets_at, SEVEN_DAY_SECONDS);
-            return secondaryProj > primaryProj
-                ? {win: u.secondary, total: SEVEN_DAY_SECONDS}
-                : {win: u.primary, total: FIVE_HOUR_SECONDS};
-        }
-        case 'primary':
-        default:
-            return {win: u.primary, total: FIVE_HOUR_SECONDS};
-        }
-    }
-
     _renderPanel() {
         this._updateDisplayMode();
-        const selected = this._panelWindow();
-        if (!selected || !selected.win) {
-            this._label.text = '-';
+        const primary = this._lastUsage?.primary;
+        const weekly = this._lastUsage?.secondary;
+        if (weekly) {
+            const weeklyUtil = this._usedPercent(weekly.utilization);
+            const weeklyDisplay = this._displayPercent(weeklyUtil);
+            this._weeklyLabel.text = `weekly ${Math.round(weeklyDisplay)}%`;
+            this._weeklyLabel.style_class = `codex-panel-pct ${severity(weeklyUtil)}`;
+            this._weeklyRing.setValue(weeklyDisplay, weeklyUtil);
+        } else {
+            this._weeklyLabel.text = 'weekly -';
+            this._weeklyLabel.style_class = 'codex-panel-pct';
+            this._weeklyRing.setUnknown();
+        }
+        if (!primary) {
+            this._label.text = '5h -';
             this._label.style_class = 'codex-panel-pct';
             this._ring.setUnknown();
             this._panelBar.setUnknown();
             return;
         }
 
-        const util = this._usedPercent(selected.win.utilization);
-        const proj = projectedUtil(util, selected.win.resets_at, selected.total);
+        const util = this._usedPercent(primary.utilization);
         const display = this._displayPercent(util);
-        this._label.text = `${Math.round(display)}%`;
-        this._label.style_class = `codex-panel-pct ${severity(proj)}`;
-        this._ring.setValue(util, proj);
-        this._panelBar.setValue(util, proj);
+        this._label.text = `5h ${Math.round(display)}%`;
+        this._label.style_class = `codex-panel-pct ${severity(util)}`;
+        this._ring.setValue(display, util);
+        this._panelBar.setValue(display, util);
     }
 
     _scheduleCountdown() {
@@ -872,13 +865,13 @@ class CodexUsageIndicator extends PanelMenu.Button {
     }
 
     _updateUsageTitles() {
-        this._fiveHourMeter._name.text = '5-hour window';
-        this._weeklyMeter._name.text = '7-day window';
+        this._fiveHourMeter._name.text = '5시간 한도';
+        this._weeklyMeter._name.text = '주간 한도';
     }
 
     _updateLastCheckedLabel(success) {
         const now = GLib.DateTime.new_now_local();
-        this._lastUpdatedLabel.set_text(`${success ? 'Updated' : 'Checked'} ${now.format('%H:%M:%S')}`);
+        this._lastUpdatedLabel.set_text(`${success ? '갱신' : '확인'} ${now.format('%H:%M:%S')}`);
     }
 
     destroy() {
@@ -900,15 +893,15 @@ class CodexUsageIndicator extends PanelMenu.Button {
     }
 });
 
-export default class CodexUsageExtension extends Extension {
+class CodexUsageExtension {
     enable() {
-        this._settings = this.getSettings();
+        this._settings = ExtensionUtils.getSettings();
         this._indicator = new CodexUsageIndicator(
-            this.path,
+            Me.path,
             this._settings,
-            () => this.openPreferences()
+            () => ExtensionUtils.openPrefs()
         );
-        Main.panel.addToStatusArea(this.uuid, this._indicator);
+        Main.panel.addToStatusArea(Me.uuid, this._indicator);
     }
 
     disable() {
@@ -916,4 +909,8 @@ export default class CodexUsageExtension extends Extension {
         this._indicator = null;
         this._settings = null;
     }
+}
+
+function init() {
+    return new CodexUsageExtension();
 }

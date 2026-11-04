@@ -1,0 +1,58 @@
+# Third-party notices
+
+## MIT-licensed source
+
+This project adapts the source of:
+
+- **kevinpita/codex-usage-extension**, revision
+  `7db16662f37f20c2215ff6526d2e3487c51e2824`:
+  <https://github.com/kevinpita/codex-usage-extension>
+  - License at that revision:
+    <https://github.com/kevinpita/codex-usage-extension/blob/7db16662f37f20c2215ff6526d2e3487c51e2824/LICENSE>
+  - Preserved copyright notices:
+    - Copyright (c) 2026 Haletran (original claude-usage-extension)
+    - Copyright (c) 2026 Kevin Pita (openai-usage-extension fork)
+- **Haletran/claude-usage-extension**, the upstream project identified by that fork:
+  <https://github.com/Haletran/claude-usage-extension>
+  - Upstream license checked on 2026-11-04:
+    <https://github.com/Haletran/claude-usage-extension/blob/main/LICENSE>
+  - Additional upstream notice preserved:
+    - Copyright (c) 2026 Baptiste-Pasquier
+
+The complete MIT permission and warranty notice is included in `LICENSE`.
+Modifications in this distribution are also provided under the MIT license.
+No upstream copyright or permission notice has been removed.
+
+## UI inspiration credited by the upstream fork
+
+The upstream README credits Dennis van der Stelt's **Claude Code Usage Monitor**
+(<https://github.com/dvdstelt/ClaudeCodeUsage>) as UI inspiration and identifies
+its license as GPL-2.0-or-later. That acknowledgement is preserved here.
+
+No code, images, or other assets were imported from that GPL project as part of
+this adaptation. This acknowledgement does not claim to relicense that project's
+code or assets under MIT. Importing material from it would require a separate
+license review and compliance with its applicable terms.
+
+## Icon and product names
+
+The upstream bitmap `codex-icon-22.png` is excluded from this distribution.
+`usage-symbolic.svg` is a newly authored generic terminal illustration and is
+distributed under the repository's MIT license. It does not reproduce the
+OpenAI logo.
+
+Codex and OpenAI are product/company names belonging to their respective owners.
+This project does not claim affiliation, endorsement, or trademark rights.
+
+## System libraries
+
+GNOME Shell, GJS, GLib, GTK, libadwaita and libsoup are supplied by the operating
+system. Their implementations and binaries are not bundled in this repository;
+their own licenses continue to apply to those system components.
+
+## Review scope
+
+The publication review checked the upstream license notices, the files included
+in this distribution and changes made for this adaptation. It is not an
+independent authorship audit of every historical upstream contribution and does
+not provide a guarantee about unknown third-party claims.

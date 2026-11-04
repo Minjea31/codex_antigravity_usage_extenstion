@@ -1,11 +1,11 @@
 {
-  "name": "Codex Usage",
-  "description": "Display OpenAI Codex usage from local session data in the top panel. Forked from claude-usage-extension by Haletran. This extension is not affiliated, funded, or in any way associated with OpenAI.",
-  "uuid": "codex-usage@kevinpita.dev",
-  "shell-version": ["46", "47", "48", "49", "50"],
-  "url": "https://github.com/kevinpita/codex-usage-extension",
-  "settings-schema": "org.gnome.shell.extensions.codex-usage",
-  "donations": {
-    "github": "kevinpita"
-  }
+  "name": "Codex Usage — GNOME 42",
+  "description": "GNOME 42용 Codex 잔여 사용량 표시. 한글 메뉴, 5시간·주간 게이지, PRO 계정 주간 표시를 지원합니다. OpenAI와 제휴하지 않은 비공식 확장입니다.",
+  "uuid": "codex-usage@dcam1.github.io",
+  "shell-version": [
+    "42"
+  ],
+  "version": 1,
+  "url": "https://github.com/DCAM1/codex-usage-extension",
+  "settings-schema": "org.gnome.shell.extensions.codex-usage-dcam1"
 }
