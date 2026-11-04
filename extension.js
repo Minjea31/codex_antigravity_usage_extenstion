@@ -54,6 +54,16 @@ function humanDuration(seconds, sep = ' ') {
     return `${days}일${sep}${hrs % 24}시간`;
 }
 
+function resetCountdown(iso, now = Date.now()) {
+    const target = Date.parse(iso ?? '');
+    if (Number.isNaN(target))
+        return '--:--';
+    const minutes = Math.max(0, Math.ceil((target - now) / 60000));
+    const hours = Math.floor(minutes / 60).toString().padStart(2, '0');
+    const remainder = (minutes % 60).toString().padStart(2, '0');
+    return `${hours}:${remainder}`;
+}
+
 function relativeReset(iso) {
     const target = Date.parse(iso ?? '');
     if (Number.isNaN(target))
@@ -796,7 +806,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
             this._weeklyRing.setUnknown();
         }
         if (!primary) {
-            this._label.text = '5h -';
+            this._label.text = '5h(--:--) -';
             this._label.style_class = 'codex-panel-pct';
             this._ring.setUnknown();
             this._panelBar.setUnknown();
@@ -805,7 +815,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
 
         const util = this._usedPercent(primary.utilization);
         const display = this._displayPercent(util);
-        this._label.text = `5h ${Math.round(display)}%`;
+        this._label.text = `5h(${resetCountdown(primary.resets_at)}) ${Math.round(display)}%`;
         this._label.style_class = `codex-panel-pct ${severity(util)}`;
         this._ring.setValue(display, util);
         this._panelBar.setValue(display, util);
