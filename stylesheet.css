@@ -6,6 +6,8 @@
 
 .codex-panel-icon {
     icon-size: 16px;
+    width: 16px;
+    height: 16px;
 }
 
 .codex-ring {
@@ -60,8 +62,18 @@
 }
 
 /* ===== popup ===== */
+.codex-menu-item {
+    padding: 0;
+}
+
 .codex-popup {
     width: 320px;
+    padding: 8px;
+    spacing: 0;
+}
+
+.codex-popup-content {
+    width: 304px;
     spacing: 0;
 }
 
@@ -73,7 +85,9 @@
 }
 
 .codex-logo {
-    icon-size: 36px;
+    icon-size: 28px;
+    width: 36px;
+    height: 36px;
 }
 
 .codex-title {
@@ -125,7 +139,7 @@
 }
 
 .codex-track {
-    width: 300px;
+    width: 304px;
     height: 7px;
     border-radius: 99px;
     background-color: rgba(128, 128, 128, 0.3);

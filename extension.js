@@ -11,7 +11,8 @@ const Me = ExtensionUtils.getCurrentExtension();
 const USAGE_API_URL = 'https://chatgpt.com/backend-api/wham/usage';
 const RESET_CREDITS_API_URL = 'https://chatgpt.com/backend-api/wham/rate-limit-reset-credits';
 const USAGE_SETTINGS_URL = 'https://chatgpt.com/#settings/Usage';
-const TRACK_WIDTH = 300;
+const POPUP_CONTENT_WIDTH = 304;
+const TRACK_WIDTH = POPUP_CONTENT_WIDTH;
 const PANEL_BAR_WIDTH = 34;
 const RING_SIZE = 18;
 const RING_WIDTH = 3;
@@ -138,15 +139,30 @@ class Meter {
     constructor(name) {
         this.root = new St.BoxLayout({vertical: true, style_class: 'codex-meter'});
 
-        const row = new St.BoxLayout({style_class: 'codex-meter-row'});
+        const row = new St.BoxLayout({
+            style_class: 'codex-meter-row',
+            width: POPUP_CONTENT_WIDTH,
+            x_expand: false,
+            x_align: Clutter.ActorAlign.START,
+        });
         this._name = new St.Label({text: name, style_class: 'codex-meter-name', x_expand: true});
         this._pct = new St.Label({text: '...', style_class: 'codex-meter-pct'});
         row.add_child(this._name);
         row.add_child(this._pct);
 
-        this._track = new St.BoxLayout({style_class: 'codex-track'});
-        this._fill = new St.Widget({style_class: 'codex-fill usage-low'});
+        // A widget keeps the track width independent from the fill width.
+        this._track = new St.Widget({
+            style_class: 'codex-track',
+            x_expand: false,
+            x_align: Clutter.ActorAlign.START,
+        });
+        this._fill = new St.Widget({
+            style_class: 'codex-fill usage-low',
+            x_expand: false,
+            x_align: Clutter.ActorAlign.START,
+        });
         this._track.add_child(this._fill);
+        this._fillRatio = 0;
 
         this._caption = new St.Label({text: '', style_class: 'codex-caption'});
         this._note = new St.Label({text: '', style_class: 'codex-note'});
@@ -163,7 +179,8 @@ class Meter {
     setValue(util, caption, colorUtil = util, displayValue = util, displaySuffix = '사용', note = null) {
         const clamped = Math.max(0, Math.min(100, displayValue));
         this._pct.text = `${displayValue.toFixed(1)}% ${displaySuffix}`;
-        this._fill.set_width(Math.round((clamped / 100) * TRACK_WIDTH));
+        this._fillRatio = clamped / 100;
+        this._fill.set_width(Math.round(this._fillRatio * TRACK_WIDTH));
         this._fill.style_class = `codex-fill ${severity(colorUtil)}`;
         this._caption.text = caption ?? '';
         this._caption.visible = !!caption;
@@ -174,11 +191,13 @@ class Meter {
 
     setMuted(detail = '-') {
         this._pct.text = detail;
+        this._fillRatio = 0;
         this._fill.set_width(0);
         this._fill.style_class = 'codex-fill';
         this._caption.visible = false;
         this._note.visible = false;
     }
+
 }
 
 const Ring = GObject.registerClass(
@@ -235,24 +254,34 @@ class Ring extends St.DrawingArea {
 
 class PanelBar {
     constructor() {
-        this.root = new St.BoxLayout({
+        this.root = new St.Widget({
             style_class: 'codex-panel-bar',
             y_align: Clutter.ActorAlign.CENTER,
+            x_expand: false,
+            x_align: Clutter.ActorAlign.START,
         });
-        this._fill = new St.Widget({style_class: 'codex-panel-bar-fill'});
+        this._fill = new St.Widget({
+            style_class: 'codex-panel-bar-fill',
+            x_expand: false,
+            x_align: Clutter.ActorAlign.START,
+        });
         this.root.add_child(this._fill);
+        this._fillRatio = 0;
     }
 
     setValue(util, colorUtil = util) {
         const clamped = Math.max(0, Math.min(100, util));
-        this._fill.set_width(Math.round((clamped / 100) * PANEL_BAR_WIDTH));
+        this._fillRatio = clamped / 100;
+        this._fill.set_width(Math.round(this._fillRatio * PANEL_BAR_WIDTH));
         this._fill.style_class = `codex-panel-bar-fill ${severity(colorUtil)}`;
     }
 
     setUnknown() {
+        this._fillRatio = 0;
         this._fill.set_width(0);
         this._fill.style_class = 'codex-panel-bar-fill';
     }
+
 }
 
 const CodexUsageIndicator = GObject.registerClass(
@@ -268,11 +297,13 @@ class CodexUsageIndicator extends PanelMenu.Button {
         this._countdownTimer = null;
 
         const box = new St.BoxLayout({style_class: 'codex-panel'});
-        const iconPath = GLib.build_filenamev([this._extensionPath, 'usage-symbolic.svg']);
+        const iconPath = GLib.build_filenamev([this._extensionPath, 'codex-icon-22.png']);
         this._icon = new St.Icon({
             gicon: Gio.icon_new_for_string(iconPath),
             style_class: 'codex-panel-icon',
             icon_size: 16,
+            width: 16,
+            height: 16,
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._ring = new Ring();
@@ -335,6 +366,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
     _updateDisplayMode() {
         const mode = this._settings.get_string('display-mode');
         const showPrimary = !this._isProAccount();
+        this._fiveHourMeter.root.visible = showPrimary;
         this._ring.visible = showPrimary && mode === 'ring';
         this._weeklyRing.visible = mode === 'ring';
         this._panelBar.root.visible = showPrimary && (mode === 'bar' || mode === 'both');
@@ -388,18 +420,27 @@ class CodexUsageIndicator extends PanelMenu.Button {
         const item = new PopupMenu.PopupBaseMenuItem({
             reactive: false,
             can_focus: false,
+            style_class: 'codex-menu-item',
         });
         const root = new St.BoxLayout({
             vertical: true,
             style_class: 'codex-popup',
         });
+        const content = new St.BoxLayout({
+            vertical: true,
+            style_class: 'codex-popup-content',
+        });
+        root.add_child(content);
         item.add_child(root);
         this.menu.addMenuItem(item);
 
         const header = new St.BoxLayout({style_class: 'codex-header'});
         const logo = new St.Icon({
-            gicon: Gio.icon_new_for_string(GLib.build_filenamev([this._extensionPath, 'usage-symbolic.svg'])),
+            gicon: Gio.icon_new_for_string(GLib.build_filenamev([this._extensionPath, 'codex-icon-22.png'])),
             style_class: 'codex-logo',
+            icon_size: 28,
+            width: 36,
+            height: 36,
             y_align: Clutter.ActorAlign.CENTER,
         });
         const who = new St.BoxLayout({
@@ -425,23 +466,23 @@ class CodexUsageIndicator extends PanelMenu.Button {
         header.add_child(logo);
         header.add_child(who);
         header.add_child(this._tierPill);
-        root.add_child(header);
+        content.add_child(header);
 
-        root.add_child(new St.Label({
+        content.add_child(new St.Label({
             text: '사용 가능량',
             style_class: 'codex-section-label',
         }));
 
         this._fiveHourMeter = new Meter('5시간 한도');
         this._weeklyMeter = new Meter('주간 한도');
-        root.add_child(this._fiveHourMeter.root);
-        root.add_child(this._weeklyMeter.root);
+        content.add_child(this._fiveHourMeter.root);
+        content.add_child(this._weeklyMeter.root);
 
         this._additionalBox = new St.BoxLayout({vertical: true});
         this._additionalBox.visible = false;
-        root.add_child(this._additionalBox);
+        content.add_child(this._additionalBox);
 
-        root.add_child(new St.Label({
+        content.add_child(new St.Label({
             text: '보유 초기화권',
             style_class: 'codex-section-label',
         }));
@@ -449,14 +490,14 @@ class CodexUsageIndicator extends PanelMenu.Button {
             vertical: true,
             style_class: 'codex-reset-list',
         });
-        root.add_child(this._resetList);
+        content.add_child(this._resetList);
 
         this._error = new St.Label({
             text: '',
             style_class: 'codex-error',
         });
         this._error.visible = false;
-        root.add_child(this._error);
+        content.add_child(this._error);
 
         const actions = new St.BoxLayout({style_class: 'codex-actions'});
         const openUsage = new St.Button({
@@ -472,7 +513,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
             Gio.AppInfo.launch_default_for_uri(USAGE_SETTINGS_URL, null);
         });
         actions.add_child(openUsage);
-        root.add_child(actions);
+        content.add_child(actions);
 
         const footer = new St.BoxLayout({style_class: 'codex-footer'});
         this._lastUpdatedLabel = new St.Label({
@@ -505,7 +546,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
         });
         refreshButton.connect('clicked', () => this._refreshUsage());
         footer.add_child(refreshButton);
-        root.add_child(footer);
+        content.add_child(footer);
     }
 
     _startTimer() {
@@ -644,10 +685,23 @@ class CodexUsageIndicator extends PanelMenu.Button {
 
     _normalizeApiResponse(data) {
         const rl = data.rate_limit;
+        const tier = planLabel(data.plan_type ?? rl.plan ?? rl.subscription_type ?? rl.rate_limit_tier ?? rl.tier);
+        const rawPrimary = rl.primary_window;
+        const rawSecondary = rl.secondary_window;
+        let primary = this._normalizeWindow(rawPrimary);
+        let secondary = this._normalizeWindow(rawSecondary);
+
+        // PRO accounts may expose their weekly window as primary_window.
+        if (tier.startsWith('PRO') && !secondary
+            && rawPrimary?.limit_window_seconds >= SEVEN_DAY_SECONDS) {
+            secondary = primary;
+            primary = null;
+        }
+
         return {
-            tier: planLabel(data.plan_type ?? rl.plan ?? rl.subscription_type ?? rl.rate_limit_tier ?? rl.tier),
-            primary: this._normalizeWindow(rl.primary_window),
-            secondary: this._normalizeWindow(rl.secondary_window),
+            tier,
+            primary,
+            secondary,
             additional: (data.additional_rate_limits ?? [])
                 .filter(entry => entry?.rate_limit)
                 .map(entry => ({

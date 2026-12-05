@@ -36,10 +36,10 @@ license review and compliance with its applicable terms.
 
 ## Icon and product names
 
-The upstream bitmap `codex-icon-22.png` is excluded from this distribution.
-`usage-symbolic.svg` is a newly authored generic terminal illustration and is
-distributed under the repository's MIT license. It does not reproduce the
-OpenAI logo.
+The bundled `codex-icon-22.png` is the Codex product icon used by the upstream
+extension. It is included as a product identifier and remains subject to its
+respective owner’s trademark and asset rights; it is not distributed under the
+repository's MIT license.
 
 Codex and OpenAI are product/company names belonging to their respective owners.
 This project does not claim affiliation, endorsement, or trademark rights.
