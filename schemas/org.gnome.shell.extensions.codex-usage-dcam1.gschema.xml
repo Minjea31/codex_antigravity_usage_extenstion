@@ -20,10 +20,11 @@
       <choices>
         <choice value="antigravity"/>
         <choice value="web"/>
+        <choice value="both"/>
       </choices>
       <default>'antigravity'</default>
       <summary>Gemini usage source</summary>
-      <description>Use Antigravity CLI or the Gemini web app through Chrome</description>
+      <description>Use Antigravity CLI, the Gemini web app through Chrome, or both</description>
     </key>
     <key name="icon-style" type="s">
       <default>'color'</default>

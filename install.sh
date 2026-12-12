@@ -79,7 +79,7 @@ if gemini_web == 'true':
     schemas = Gio.SettingsSchemaSource.new_from_directory(str(target / 'schemas'), None, False)
     schema = schemas.lookup('org.gnome.shell.extensions.codex-usage-dcam1', False)
     extension_settings = Gio.Settings.new_full(schema, None, None)
-    if not extension_settings.set_string('gemini-source', 'web'):
+    if not extension_settings.set_string('gemini-source', 'both'):
         raise SystemExit('Gemini 한도 출처 설정을 변경할 수 없습니다.')
 
 settings = Gio.Settings.new('org.gnome.shell')

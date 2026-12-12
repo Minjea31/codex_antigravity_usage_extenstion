@@ -58,6 +58,10 @@
     color: #ff6b6b;
 }
 
+.codex-panel-pct.codex-panel-stale {
+    opacity: 0.63;
+}
+
 .codex-panel-tier {
     font-size: 9pt;
     font-weight: bold;
@@ -164,6 +168,10 @@
 
 .codex-fill.usage-critical {
     background-color: #e01b24;
+}
+
+.codex-fill.codex-fill-stale {
+    background-color: rgba(128, 128, 128, 0.55);
 }
 
 .codex-caption {

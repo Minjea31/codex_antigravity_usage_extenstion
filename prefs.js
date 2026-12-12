@@ -45,12 +45,13 @@ function fillPreferencesWindow(window) {
         refreshRow.activatable_widget = refreshSpin;
         generalGroup.add(refreshRow);
 
-        const geminiSources = ['antigravity', 'web'];
+        const geminiSources = ['antigravity', 'web', 'both'];
+        const currentGeminiSource = settings.get_string('gemini-source');
         const geminiSourceRow = new Adw.ComboRow({
             title: 'Gemini 한도 출처',
             subtitle: '웹 한도는 Chrome 확장 연결이 필요합니다',
-            model: Gtk.StringList.new(['Antigravity CLI', 'Gemini 웹']),
-            selected: settings.get_string('gemini-source') === 'web' ? 1 : 0,
+            model: Gtk.StringList.new(['Antigravity CLI', 'Gemini 웹', '모두 표시 (웹 + CLI)']),
+            selected: Math.max(0, geminiSources.indexOf(currentGeminiSource)),
         });
         geminiSourceRow.connect('notify::selected', () => {
             settings.set_string('gemini-source', geminiSources[geminiSourceRow.get_selected()]);

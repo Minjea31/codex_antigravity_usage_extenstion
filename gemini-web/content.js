@@ -23,20 +23,43 @@ function parseUsagePage(text) {
     return windows.primary && windows.secondary ? windows : null;
 }
 
-if (location.pathname === '/usage') {
-    function reportUsage() {
+if (typeof location !== 'undefined' && typeof document !== 'undefined' && /^\/usage\/?$/.test(location.pathname) && document.body) {
+    let sent = false;
+    let observer;
+    let pollId;
+    let stopId;
+
+    const cleanup = () => {
+        observer?.disconnect();
+        clearInterval(pollId);
+        clearTimeout(stopId);
+    };
+
+    const reportUsage = () => {
+        if (sent)
+            return;
+
         const usage = parseUsagePage(document.body?.innerText ?? '');
         if (!usage)
             return;
 
-        observer.disconnect();
-        chrome.runtime.sendMessage({type: 'gemini-usage', usage}).catch(error => {
+        sent = true;
+        cleanup();
+        chrome.runtime.sendMessage({type: 'gemini-usage', usage}).then(response => {
+            if (response && response.ok === false)
+                console.warn('Could not cache Gemini web usage:', response.error ?? 'unknown error');
+        }).catch(error => {
             console.warn('Could not send Gemini web usage:', error.message);
         });
-    }
+    };
 
-    const observer = new MutationObserver(reportUsage);
+    observer = new MutationObserver(reportUsage);
     observer.observe(document.body, {childList: true, characterData: true, subtree: true});
+    pollId = setInterval(reportUsage, 1000);
+    stopId = setTimeout(cleanup, 45000);
+    window.addEventListener('pagehide', cleanup, {once: true});
     reportUsage();
-    setTimeout(() => observer.disconnect(), 30000);
 }
+
+if (typeof module !== 'undefined' && module.exports)
+    module.exports = {parseUsagePage};
