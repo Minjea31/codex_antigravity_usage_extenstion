@@ -1,81 +1,76 @@
-# Codex Usage — GNOME 42
+# Codex & Antigravity Usage
 
-GNOME 상단 표시줄에서 Codex의 **남은 사용 가능량**을 확인하는 확장입니다.
+GNOME 42 상단 표시줄에서 Codex와 Antigravity의 Gemini 모델 사용량을 함께 확인하는 확장입니다. 기본값은 **남은 사용 가능량**이며, 메뉴와 설정은 한국어로 표시됩니다.
 
 ```text
-(게이지) 5h(04:25) 75%  (게이지) weekly 60%
+5h(04:25) 75%  weekly 60%    Gemini  5h 93%  주간 99%
 ```
 
-표시 예시이며 실제 값은 로그인한 계정의 사용량에 따라 달라집니다.
-
-## 동작
-
-- Plus 등 일반 계정은 5시간·주간 잔여량을 각각 표시합니다.
-- `5h(04:25)`의 괄호는 5시간 한도가 초기화되기까지 남은 4시간 25분을 뜻합니다. 시간·분으로 표시하며, 남은 초는 분 단위로 올림합니다. 초기화 시각을 모르면 `--:--`로 표시합니다.
-- PRO 계정은 상단과 팝업에 주간 게이지와 잔여량만 표시합니다. API가 주간 한도를 `primary_window`로 반환하는 경우에도 자동으로 주간 항목으로 인식합니다.
-- 잔여량이 20% 이하면 빨간색, 20% 초과 25% 이하면 주황색, 그보다 많으면 초록색입니다. 색상은 실제 사용량을 기준으로 합니다.
-- 메뉴와 설정 화면은 한글입니다.
-- 1분(60초)마다 자동으로 갱신합니다. 메뉴를 열거나 새로고침 버튼을 눌러도 갱신합니다.
-- 설정에서 새로고침 간격, 표시 방식, 아이콘, 모델별 추가 한도와 프록시를 변경할 수 있습니다.
-- 메뉴에는 초기화까지 남은 시간, 예상 소진 시간, 보유 초기화권도 표시합니다.
-
-초기 설정은 잔여량·원형 게이지 표시이며, 브랜드 아이콘은 숨깁니다. 사용한 양으로 바꿔도 경고 색상은 실제 잔여 한도를 기준으로 합니다.
-
-## 요구 환경
-
-- GNOME Shell **42**. Ubuntu 22.04 / GNOME 42.9에서 확인했습니다.
-- `gjs`, `glib-compile-schemas`, Python 3와 PyGObject
-- libsoup 2.4, GTK 4, libadwaita 1.1
-- Codex에 로그인되어 있고 `~/.codex/auth.json`에 인증 정보가 있는 환경
-
-GNOME 45 이상은 모듈 로딩 방식이 다르므로 이 버전의 지원 대상이 아닙니다. 해당 환경에서는 [상위 프로젝트](https://github.com/kevinpita/codex-usage-extension)를 참고하세요.
+- Codex는 5시간·주간 한도를 표시합니다. PRO 계정에는 주간 한도만 표시됩니다. `5h(04:25)`는 5시간 한도가 초기화되기까지 4시간 25분 남았다는 뜻입니다.
+- Gemini는 Antigravity에서 계정에 제공하는 5시간·주간 한도를 표시합니다. 주간 한도만 제공되는 계정에는 `Gemini 주간 99%`처럼 표시됩니다. 메뉴에서 각 한도의 초기화 시각을 현지 시간으로 확인할 수 있습니다.
+- 기본 갱신 간격은 60초입니다. 메뉴를 열거나 **새로고침**을 눌러 즉시 조회할 수 있습니다.
+- 설정에서 잔여량·사용량, 게이지 표시 방식, 갱신 간격을 바꿀 수 있습니다. 게이지 색상은 잔여량 20% 이하에서 빨간색, 20% 초과 25% 이하에서 주황색, 25% 초과에서 초록색입니다.
 
 ## 설치
 
+### 1. 요구 환경 확인
+
+이 확장은 **GNOME Shell 42**용입니다. Ubuntu 22.04의 GNOME 42.9에서 동작합니다. 아래 명령으로 Shell 버전과 세션 종류를 확인할 수 있습니다.
+
 ```bash
-git clone https://github.com/DCAM1/codex-usage-extension.git
-cd codex-usage-extension
+gnome-shell --version
+echo "$XDG_SESSION_TYPE"
+```
+
+Ubuntu 22.04에서 필요한 패키지가 빠져 있으면 설치합니다.
+
+```bash
+sudo apt install git gjs libglib2.0-bin python3-gi \
+  gir1.2-soup-2.4 gir1.2-gtk-4.0 gir1.2-adw-1
+```
+
+### 2. 사용할 계정에 로그인
+
+- **Codex**는 CLI에서 `codex login`을 실행합니다. 확장은 `$CODEX_HOME/auth.json` 또는 `~/.codex/auth.json`을 읽습니다.
+- **Gemini**는 Antigravity CLI 1.5.22 이상에서 Google 계정으로 로그인합니다. 터미널에서 `agy usage --json`을 실행해 한도가 조회되는지 확인합니다. 확장은 GNOME Shell의 `PATH`와 `~/.local/bin`에서 `agy`를 찾습니다. [Antigravity CLI 설치와 로그인](https://antigravity.google/docs/install/?tab=cli) · [사용량 명령](https://antigravity.google/docs/cli/commands/usage/)
+
+### 3. 확장 설치 및 적용
+
+Git으로 저장소를 내려받고 설치 스크립트를 실행합니다. ZIP으로 내려받았다면 압축을 푼 폴더에서 `bash install.sh`를 실행합니다.
+
+```bash
+git clone https://github.com/Minjea31/codex_antigravity_usage_extenstion.git
+cd codex_antigravity_usage_extenstion
 ./install.sh
 ```
 
-설치 후 GNOME Shell을 다시 불러오세요.
+설치가 끝나면 사용 중인 세션에 맞게 GNOME Shell을 다시 불러옵니다.
 
-- X11: `Alt+F2` → `r` → Enter
-- Wayland: 작업을 저장한 뒤 로그아웃하고 다시 로그인
+- **X11**에서는 `Alt+F2`를 눌러 `r`을 입력하고 Enter를 누릅니다.
+- **Wayland**에서는 작업을 저장한 뒤 로그아웃하고 다시 로그인합니다.
 
-필요하면 다음 명령으로 활성화할 수 있습니다.
+설치 스크립트는 사용자 확장 디렉터리에 파일을 복사하고 확장을 활성화 목록에 등록합니다. 활성화 상태는 아래 명령으로 확인할 수 있습니다.
 
 ```bash
+gnome-extensions info codex-usage@dcam1.github.io
 gnome-extensions enable codex-usage@dcam1.github.io
 ```
 
-상위 프로젝트의 확장을 이미 사용 중이면 중복 표시를 막기 위해 비활성화하세요.
+## 업데이트와 문제 해결
 
-```bash
-gnome-extensions disable codex-usage@kevinpita.dev
-```
-
-`install.sh`는 확장 실행에 필요한 파일만 복사하고 다음 로그인 시 활성화되도록 등록합니다. 자동 로그아웃이나 Shell 재시작은 실행하지 않습니다. 다시 실행하면 설치된 파일을 갱신하며 개인 설정은 보존합니다.
+- **업데이트**는 Git으로 받은 폴더에서 `git pull` 후 `./install.sh`를 다시 실행하고 Shell을 다시 불러오면 됩니다. 기존 DCAM1 버전과 확장 ID를 공유하므로 이전 설정을 이어서 사용합니다.
+- **Gemini가 보이지 않음**은 `agy` 설치 위치와 Shell 재시작 여부를 확인합니다. `Gemini -`가 표시되면 터미널에서 `agy usage --json`을 실행해 Google 계정 한도가 반환되는지 확인합니다.
+- **Codex가 조회되지 않음**은 Codex의 로그인 상태와 인증 파일 위치를 확인합니다. `CODEX_HOME`을 사용한다면 GNOME Shell 프로세스에서도 해당 환경 변수가 설정되어 있어야 합니다.
+- **Codex가 두 번 보임**은 Kevin Pita의 확장도 활성화되어 있는지 확인합니다. 해당 확장은 `gnome-extensions disable codex-usage@kevinpita.dev`로 끌 수 있습니다.
 
 ## 계정 정보와 통신
 
-확장은 로컬의 `$CODEX_HOME/auth.json` 또는 `~/.codex/auth.json`을 읽습니다. 인증 토큰은 사용량 조회를 위해 `chatgpt.com`에만 전송하며, 이 저장소나 별도 서버에 업로드하지 않습니다.
+Codex 인증 토큰은 `chatgpt.com`의 `/backend-api/wham/usage`와 `/backend-api/wham/rate-limit-reset-credits` 조회에 사용합니다. 서비스 변경이나 세션 만료 시 조회가 중단될 수 있습니다.
 
-설치 스크립트는 인증 파일을 복사하지 않습니다. 로그인 정보·API 키·개인 사용량을 저장소에 커밋하지 마세요.
-
-사용하는 주소는 다음과 같습니다.
-
-- `https://chatgpt.com/backend-api/wham/usage`
-- `https://chatgpt.com/backend-api/wham/rate-limit-reset-credits`
-
-공개 지원이 보장된 API가 아니므로 서비스 변경에 따라 조회가 중단될 수 있습니다. 로그인 세션이 만료되면 Codex에서 다시 로그인해야 합니다. `CODEX_HOME`은 터미널뿐 아니라 GNOME Shell 프로세스에도 설정되어 있어야 적용됩니다.
+Gemini 사용량은 로컬에서 `agy usage --json`을 실행한 결과에서 읽습니다. Google 계정 인증은 Antigravity CLI가 처리합니다. 설치 스크립트는 확장 실행에 필요한 파일과 라이선스 고지만 복사합니다.
 
 ## 출처와 라이선스
 
-이 프로젝트는 [Kevin Pita의 codex-usage-extension](https://github.com/kevinpita/codex-usage-extension)의 커밋 `7db16662f37f20c2215ff6526d2e3487c51e2824`를 바탕으로 수정했습니다. 해당 프로젝트의 원본은 [Haletran의 claude-usage-extension](https://github.com/Haletran/claude-usage-extension)입니다.
+GNOME 42 호환과 한국어 UI는 [DCAM1/codex-usage-extension](https://github.com/DCAM1/codex-usage-extension)을 바탕으로 합니다. 이 저장소에서 Antigravity의 Gemini 한도 조회와 표시를 추가했습니다.
 
-이 버전에서 변경한 내용은 GNOME 42·libsoup 2.4·libadwaita 1.1 호환, 한글 메뉴, 잔여량 기준 게이지, 주간 잔여량 표시, PRO 계정 표시 방식, 독립적인 SVG 아이콘과 설치 스크립트입니다.
-
-[MIT 라이선스](LICENSE)로 배포합니다. 원저작자와 라이선스 고지를 보존했습니다. 자세한 출처는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 참고하세요.
-
-OpenAI와 제휴하거나 OpenAI가 제작·보증한 프로젝트가 아닙니다. Codex 등 제품명은 해당 권리자의 명칭입니다. 포함된 SVG는 이 수정본을 위해 별도로 작성한 일반적인 터미널 모양이며 OpenAI 로고가 아닙니다.
+DCAM1 버전은 [Kevin Pita의 codex-usage-extension](https://github.com/kevinpita/codex-usage-extension)에서, Kevin Pita 버전은 [Haletran의 claude-usage-extension](https://github.com/Haletran/claude-usage-extension)에서 파생되었습니다. 소스는 [MIT 라이선스](LICENSE)로 배포하며, 원저작권과 아이콘 관련 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있습니다.

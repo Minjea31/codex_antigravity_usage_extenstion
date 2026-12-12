@@ -10,14 +10,14 @@ function fillPreferencesWindow(window) {
         const settings = ExtensionUtils.getSettings();
 
         const page = new Adw.PreferencesPage({
-            title: 'Codex 사용량 설정',
+            title: 'Codex 및 Antigravity 사용량 설정',
             icon_name: 'preferences-system-symbolic',
         });
         window.add(page);
 
         const generalGroup = new Adw.PreferencesGroup({
             title: '일반',
-            description: 'Codex 사용량 표시를 설정합니다',
+            description: 'Codex와 Gemini 사용량의 갱신 방식을 설정합니다',
         });
         page.add(generalGroup);
 
@@ -53,7 +53,7 @@ function fillPreferencesWindow(window) {
 
         const displayModeRow = new Adw.ComboRow({
             title: '표시 방식',
-            subtitle: '5시간 사용 가능량을 원형 게이지, 숫자 또는 막대로 표시합니다',
+            subtitle: '사용량을 원형 게이지, 숫자 또는 막대로 표시합니다',
         });
 
         const displayModeModel = new Gtk.StringList();
@@ -150,7 +150,7 @@ function fillPreferencesWindow(window) {
 
         const networkGroup = new Adw.PreferencesGroup({
             title: '네트워크',
-            description: '네트워크 연결을 설정합니다',
+            description: 'Codex 사용량 조회에 사용할 프록시를 설정합니다',
         });
         page.add(networkGroup);
 

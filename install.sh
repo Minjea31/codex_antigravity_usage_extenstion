@@ -10,19 +10,29 @@ if [[ "$repo_dir" == "$target_dir" ]]; then
     exit 1
 fi
 
-command -v glib-compile-schemas >/dev/null
-command -v python3 >/dev/null
-python3 -c 'from gi.repository import Gio'
+if ! command -v glib-compile-schemas >/dev/null; then
+    printf '%s\n' 'glib-compile-schemas가 필요합니다. Ubuntu에서는 libglib2.0-bin을 설치하세요.' >&2
+    exit 1
+fi
+
+python_bin=python3
+if ! "$python_bin" -c 'from gi.repository import Gio' 2>/dev/null; then
+    python_bin=/usr/bin/python3
+    if ! "$python_bin" -c 'from gi.repository import Gio' 2>/dev/null; then
+        printf '%s\n' 'PyGObject를 사용할 수 있는 Python 3가 필요합니다. Ubuntu에서는 python3-gi를 설치하세요.' >&2
+        exit 1
+    fi
+fi
 glib-compile-schemas --strict --dry-run "$repo_dir/schemas"
 
 mkdir -p -- "$target_dir/schemas"
-for name in extension.js prefs.js stylesheet.css codex-icon-22.png metadata.json LICENSE THIRD_PARTY_NOTICES.md; do
+for name in extension.js geminiUsage.js prefs.js stylesheet.css codex-icon-22.png metadata.json LICENSE THIRD_PARTY_NOTICES.md; do
     install -m 644 -- "$repo_dir/$name" "$target_dir/$name"
 done
 install -m 644 -- "$repo_dir/schemas/org.gnome.shell.extensions.codex-usage-dcam1.gschema.xml" "$target_dir/schemas/"
 glib-compile-schemas --strict "$target_dir/schemas"
 
-python3 - "$uuid" <<'PY'
+"$python_bin" - "$uuid" <<'PY'
 import sys
 from gi.repository import Gio
 

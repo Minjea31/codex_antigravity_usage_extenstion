@@ -4,6 +4,7 @@
 
 This project adapts the source of:
 
+- **[DCAM1/codex-usage-extension](https://github.com/DCAM1/codex-usage-extension)**, the direct source of the GNOME 42 port and Korean interface. This adaptation starts from revision `c3ba2c8`. [MIT license at that revision](https://github.com/DCAM1/codex-usage-extension/blob/c3ba2c8/LICENSE).
 - **kevinpita/codex-usage-extension**, revision
   `7db16662f37f20c2215ff6526d2e3487c51e2824`:
   <https://github.com/kevinpita/codex-usage-extension>
@@ -41,7 +42,7 @@ extension. It is included as a product identifier and remains subject to its
 respective owner’s trademark and asset rights; it is not distributed under the
 repository's MIT license.
 
-Codex and OpenAI are product/company names belonging to their respective owners.
+Codex, OpenAI, Gemini, and Antigravity belong to their respective owners.
 This project does not claim affiliation, endorsement, or trademark rights.
 
 ## System libraries

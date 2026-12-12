@@ -4,6 +4,11 @@
     padding: 0 4px;
 }
 
+.codex-gemini-panel {
+    spacing: 5px;
+    margin-left: 4px;
+}
+
 .codex-panel-icon {
     icon-size: 16px;
     width: 16px;
