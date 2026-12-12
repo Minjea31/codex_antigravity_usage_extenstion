@@ -42,6 +42,10 @@ extension. It is included as a product identifier and remains subject to its
 respective owner’s trademark and asset rights; it is not distributed under the
 repository's MIT license.
 
+The bundled `gemini-icon.png` is a PNG rendering of Google's Gemini product icon.
+Wikimedia Commons lists the icon as public domain and identifies it as a trademark.
+It appears here to identify the Gemini quota. [Icon source](https://commons.wikimedia.org/wiki/File:Google_Gemini_icon_2025.svg).
+
 Codex, OpenAI, Gemini, and Antigravity belong to their respective owners.
 This project does not claim affiliation, endorsement, or trademark rights.
 

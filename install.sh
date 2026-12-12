@@ -26,7 +26,7 @@ fi
 glib-compile-schemas --strict --dry-run "$repo_dir/schemas"
 
 mkdir -p -- "$target_dir/schemas"
-for name in extension.js geminiUsage.js prefs.js stylesheet.css codex-icon-22.png metadata.json LICENSE THIRD_PARTY_NOTICES.md; do
+for name in extension.js geminiUsage.js prefs.js stylesheet.css codex-icon-22.png gemini-icon.png metadata.json LICENSE THIRD_PARTY_NOTICES.md; do
     install -m 644 -- "$repo_dir/$name" "$target_dir/$name"
 done
 install -m 644 -- "$repo_dir/schemas/org.gnome.shell.extensions.codex-usage-dcam1.gschema.xml" "$target_dir/schemas/"

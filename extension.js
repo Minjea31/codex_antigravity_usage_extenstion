@@ -12,8 +12,8 @@ const {GeminiUsage} = Me.imports.geminiUsage;
 const USAGE_API_URL = 'https://chatgpt.com/backend-api/wham/usage';
 const RESET_CREDITS_API_URL = 'https://chatgpt.com/backend-api/wham/rate-limit-reset-credits';
 const USAGE_SETTINGS_URL = 'https://chatgpt.com/#settings/Usage';
-const POPUP_CONTENT_WIDTH = 304;
-const TRACK_WIDTH = POPUP_CONTENT_WIDTH;
+const GEMINI_WEB_USAGE_URL = 'https://gemini.google.com/usage';
+const POPUP_COLUMN_WIDTH = 272;
 const PANEL_BAR_WIDTH = 34;
 const RING_SIZE = 18;
 const RING_WIDTH = 3;
@@ -142,7 +142,7 @@ class Meter {
 
         const row = new St.BoxLayout({
             style_class: 'codex-meter-row',
-            width: POPUP_CONTENT_WIDTH,
+            width: POPUP_COLUMN_WIDTH,
             x_expand: false,
             x_align: Clutter.ActorAlign.START,
         });
@@ -154,6 +154,7 @@ class Meter {
         // A widget keeps the track width independent from the fill width.
         this._track = new St.Widget({
             style_class: 'codex-track',
+            width: POPUP_COLUMN_WIDTH,
             x_expand: false,
             x_align: Clutter.ActorAlign.START,
         });
@@ -181,7 +182,7 @@ class Meter {
         const clamped = Math.max(0, Math.min(100, displayValue));
         this._pct.text = `${displayValue.toFixed(1)}% ${displaySuffix}`;
         this._fillRatio = clamped / 100;
-        this._fill.set_width(Math.round(this._fillRatio * TRACK_WIDTH));
+        this._fill.set_width(Math.round(this._fillRatio * POPUP_COLUMN_WIDTH));
         this._fill.style_class = `codex-fill ${severity(colorUtil)}`;
         this._caption.text = caption ?? '';
         this._caption.visible = !!caption;
@@ -308,6 +309,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
             width: 16,
             height: 16,
             y_align: Clutter.ActorAlign.CENTER,
+            accessible_name: 'Codex',
         });
         this._ring = new Ring();
         this._weeklyRing = new Ring();
@@ -337,7 +339,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
         this._updateDisplayMode();
         this._updateIconVisibility();
         this._updateIconStyle();
-        this._updateUsageTitles();
+        this._updateUsageSubtitles();
 
         this._settingsChangedId = this._settings.connect('changed', (settings, key) => {
             if (key === 'refresh-interval') {
@@ -352,7 +354,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
             } else if (key === 'proxy-url') {
                 this._recreateSession();
             } else if (key === 'usage-display') {
-                this._updateUsageTitles();
+                this._updateUsageSubtitles();
                 this._renderFromLastUsage();
                 this._renderGemini();
             } else if (key === 'show-additional-limits') {
@@ -384,23 +386,27 @@ class CodexUsageIndicator extends PanelMenu.Button {
     }
 
     _updateIconVisibility() {
-        this._icon.visible = this._settings.get_boolean('show-icon');
+        const showIcons = this._settings.get_boolean('show-icon');
+        this._icon.visible = showIcons;
+        this._geminiIcon.visible = showIcons;
+        this._updateGeminiPanelLabel();
     }
 
     _updateIconStyle() {
         const style = this._settings.get_string('icon-style');
         const desatName = 'monochrome-desaturate';
         const brightName = 'monochrome-brightness';
-        const hasEffect = this._icon.get_effect(desatName) !== null;
-
-        if (style === 'monochrome' && !hasEffect) {
-            this._icon.add_effect(new Clutter.DesaturateEffect({factor: 1.0, name: desatName}));
-            const brightnessEffect = new Clutter.BrightnessContrastEffect({name: brightName});
-            brightnessEffect.set_brightness_full(1, 1, 1);
-            this._icon.add_effect(brightnessEffect);
-        } else if (style !== 'monochrome' && hasEffect) {
-            this._icon.remove_effect_by_name(desatName);
-            this._icon.remove_effect_by_name(brightName);
+        for (const icon of [this._icon, this._geminiIcon]) {
+            const hasEffect = icon.get_effect(desatName) !== null;
+            if (style === 'monochrome' && !hasEffect) {
+                icon.add_effect(new Clutter.DesaturateEffect({factor: 1.0, name: desatName}));
+                const brightnessEffect = new Clutter.BrightnessContrastEffect({name: brightName});
+                brightnessEffect.set_brightness_full(1, 1, 1);
+                icon.add_effect(brightnessEffect);
+            } else if (style !== 'monochrome' && hasEffect) {
+                icon.remove_effect_by_name(desatName);
+                icon.remove_effect_by_name(brightName);
+            }
         }
     }
 
@@ -424,6 +430,13 @@ class CodexUsageIndicator extends PanelMenu.Button {
 
     _createGeminiPanel(box) {
         this._geminiPanel = new St.BoxLayout({style_class: 'codex-gemini-panel', visible: false});
+        this._geminiIcon = new St.Icon({
+            gicon: Gio.icon_new_for_string(GLib.build_filenamev([this._extensionPath, 'gemini-icon.png'])),
+            style_class: 'codex-panel-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+            accessible_name: 'Gemini',
+        });
+        this._geminiPanel.add_child(this._geminiIcon);
         this._geminiTitle = new St.Label({
             text: 'Gemini',
             style_class: 'codex-panel-pct',
@@ -456,63 +469,38 @@ class CodexUsageIndicator extends PanelMenu.Button {
             vertical: true,
             style_class: 'codex-popup',
         });
-        const content = new St.BoxLayout({
-            vertical: true,
-            style_class: 'codex-popup-content',
-        });
-        root.add_child(content);
         item.add_child(root);
         this.menu.addMenuItem(item);
 
-        const header = new St.BoxLayout({style_class: 'codex-header'});
-        const logo = new St.Icon({
-            gicon: Gio.icon_new_for_string(GLib.build_filenamev([this._extensionPath, 'codex-icon-22.png'])),
-            style_class: 'codex-logo',
-            icon_size: 28,
-            width: 36,
-            height: 36,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const who = new St.BoxLayout({
-            vertical: true,
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._title = new St.Label({
-            text: 'Codex',
-            style_class: 'codex-title',
-        });
-        this._subtitle = new St.Label({
-            text: '사용량 모니터',
-            style_class: 'codex-subtitle',
-        });
-        who.add_child(this._title);
-        who.add_child(this._subtitle);
+        const layout = new Clutter.GridLayout({column_spacing: 14});
+        const columns = new St.Widget({layout_manager: layout});
+        this._geminiDivider = new St.Widget({style_class: 'codex-menu-divider', visible: false});
+        layout.attach(this._geminiDivider, 1, 0, 1, 5);
+        root.add_child(columns);
+
+        const codexHeading = this._createProviderHeader('Codex', this._icon.gicon);
+        this._subtitle = codexHeading.subtitle;
         this._tierPill = new St.Label({
             text: 'CODEX',
             style_class: 'codex-pill',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        header.add_child(logo);
-        header.add_child(who);
-        header.add_child(this._tierPill);
-        content.add_child(header);
-
-        content.add_child(new St.Label({
-            text: '사용 가능량',
-            style_class: 'codex-section-label',
-        }));
+        codexHeading.header.add_child(this._tierPill);
+        layout.attach(codexHeading.header, 0, 0, 1, 1);
 
         this._fiveHourMeter = new Meter('5시간 한도');
         this._weeklyMeter = new Meter('주간 한도');
-        content.add_child(this._fiveHourMeter.root);
-        content.add_child(this._weeklyMeter.root);
+        layout.attach(this._fiveHourMeter.root, 0, 1, 1, 1);
+        layout.attach(this._weeklyMeter.root, 0, 2, 1, 1);
+
+        const codexDetails = new St.BoxLayout({vertical: true});
+        layout.attach(codexDetails, 0, 3, 1, 1);
 
         this._additionalBox = new St.BoxLayout({vertical: true});
         this._additionalBox.visible = false;
-        content.add_child(this._additionalBox);
+        codexDetails.add_child(this._additionalBox);
 
-        content.add_child(new St.Label({
+        codexDetails.add_child(new St.Label({
             text: '보유 초기화권',
             style_class: 'codex-section-label',
         }));
@@ -520,43 +508,37 @@ class CodexUsageIndicator extends PanelMenu.Button {
             vertical: true,
             style_class: 'codex-reset-list',
         });
-        content.add_child(this._resetList);
+        codexDetails.add_child(this._resetList);
 
         this._error = new St.Label({
             text: '',
             style_class: 'codex-error',
         });
         this._error.visible = false;
-        content.add_child(this._error);
+        codexDetails.add_child(this._error);
+        const codexAction = this._createUsageButton('Codex 사용량 페이지', USAGE_SETTINGS_URL);
+        layout.attach(codexAction, 0, 4, 1, 1);
 
-        this._geminiMenu = new St.BoxLayout({vertical: true, visible: false});
-        this._geminiMenu.add_child(new St.Label({text: 'Gemini', style_class: 'codex-section-label'}));
-        for (const window of this._geminiWindows) {
+        const geminiHeading = this._createProviderHeader('Gemini', this._geminiIcon.gicon);
+        this._geminiHeader = geminiHeading.header;
+        this._geminiSubtitle = geminiHeading.subtitle;
+        this._geminiHeader.visible = false;
+        layout.attach(this._geminiHeader, 2, 0, 1, 1);
+        for (const [index, window] of this._geminiWindows.entries()) {
             window.meter = new Meter(window.name);
-            this._geminiMenu.add_child(window.meter.root);
+            window.meter.root.visible = false;
+            layout.attach(window.meter.root, 2, index + 1, 1, 1);
         }
-        this._geminiStatus = new St.Label({style_class: 'codex-note'});
+        this._geminiStatus = new St.Label({
+            style_class: 'codex-note', visible: false, y_align: Clutter.ActorAlign.START,
+        });
         this._geminiStatus.clutter_text.line_wrap = true;
         this._geminiStatus.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
         this._geminiStatus.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
-        this._geminiMenu.add_child(this._geminiStatus);
-        content.add_child(this._geminiMenu);
-
-        const actions = new St.BoxLayout({style_class: 'codex-actions'});
-        const openUsage = new St.Button({
-            label: '사용량 페이지 열기',
-            style_class: 'codex-button codex-button-primary',
-            x_expand: true,
-            can_focus: true,
-            reactive: true,
-            track_hover: true,
-        });
-        openUsage.connect('clicked', () => {
-            this.menu.close();
-            Gio.AppInfo.launch_default_for_uri(USAGE_SETTINGS_URL, null);
-        });
-        actions.add_child(openUsage);
-        content.add_child(actions);
+        layout.attach(this._geminiStatus, 2, 1, 1, 2);
+        this._geminiAction = this._createUsageButton('Gemini 웹 한도', GEMINI_WEB_USAGE_URL);
+        this._geminiAction.visible = false;
+        layout.attach(this._geminiAction, 2, 4, 1, 1);
 
         const footer = new St.BoxLayout({style_class: 'codex-footer'});
         this._lastUpdatedLabel = new St.Label({
@@ -589,7 +571,41 @@ class CodexUsageIndicator extends PanelMenu.Button {
         });
         refreshButton.connect('clicked', () => this._refreshUsage());
         footer.add_child(refreshButton);
-        content.add_child(footer);
+        root.add_child(footer);
+    }
+
+    _createProviderHeader(name, gicon) {
+        const header = new St.BoxLayout({style_class: 'codex-header', width: POPUP_COLUMN_WIDTH});
+        const logo = new St.Icon({gicon, style_class: 'codex-logo', y_align: Clutter.ActorAlign.CENTER});
+        const titleBox = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        const subtitle = new St.Label({style_class: 'codex-subtitle'});
+        titleBox.add_child(new St.Label({text: name, style_class: 'codex-title'}));
+        titleBox.add_child(subtitle);
+        header.add_child(logo);
+        header.add_child(titleBox);
+        return {header, subtitle};
+    }
+
+    _createUsageButton(label, url) {
+        const actions = new St.BoxLayout({style_class: 'codex-actions'});
+        const button = new St.Button({
+            label,
+            style_class: 'codex-button codex-button-primary',
+            x_expand: true,
+            can_focus: true,
+            reactive: true,
+            track_hover: true,
+        });
+        button.connect('clicked', () => {
+            this.menu.close();
+            try {
+                Gio.AppInfo.launch_default_for_uri(url, null);
+            } catch {
+                Main.notifyError(label, '기본 브라우저에서 페이지를 열 수 없습니다');
+            }
+        });
+        actions.add_child(button);
+        return actions;
     }
 
     _startTimer() {
@@ -784,10 +800,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
         this._lastUsage = data;
         this._error.visible = false;
         this._tierPill.text = data.tier;
-        this._subtitle.text = this._usageDisplayMode() === 'remaining'
-            ? '남은 사용 가능량' : '사용한 양';
 
-        this._updateUsageTitles();
         this._applyWindow(this._fiveHourMeter, data.primary, FIVE_HOUR_SECONDS);
         this._applyWindow(this._weeklyMeter, data.secondary, SEVEN_DAY_SECONDS);
         this._renderAdditional(data);
@@ -925,24 +938,26 @@ class CodexUsageIndicator extends PanelMenu.Button {
 
     _renderGemini() {
         const usage = this._lastGeminiUsage;
-        this._geminiPanel.visible = this._geminiMenu.visible = !!usage;
-        if (!usage)
-            return;
-
+        this._geminiPanel.visible = this._geminiHeader.visible =
+            this._geminiAction.visible = this._geminiDivider.visible = !!usage;
+        const hasQuota = !!(usage?.primary || usage?.secondary);
+        this._geminiStatus.visible = !!usage && !hasQuota;
         const mode = this._settings.get_string('display-mode');
         const suffix = this._usageDisplayMode() === 'remaining' ? '남음' : '사용';
-        const hasQuota = !!(usage.primary || usage.secondary);
-        this._geminiTitle.text = hasQuota ? 'Gemini' : 'Gemini -';
-        this._geminiStatus.text = usage.error ?? '표시할 Gemini 한도가 없습니다';
-        this._geminiStatus.visible = !hasQuota;
+        this._updateGeminiPanelLabel();
+        this._geminiStatus.text = usage?.error ?? '표시할 Gemini 한도가 없습니다';
 
         for (const window of this._geminiWindows) {
-            const quota = usage[window.key];
+            const quota = usage?.[window.key];
             window.ring.visible = !!quota && mode === 'ring';
             window.bar.root.visible = !!quota && (mode === 'bar' || mode === 'both');
-            window.label.visible = window.meter.root.visible = !!quota;
-            if (!quota)
+            window.label.visible = window.meter.root.visible = hasQuota;
+            if (!quota) {
+                window.label.text = `${window.shortName} —`;
+                window.label.style_class = 'codex-panel-pct';
+                window.meter.setMuted('—');
                 continue;
+            }
 
             const util = quota.utilization;
             const display = this._displayPercent(util);
@@ -955,6 +970,14 @@ class CodexUsageIndicator extends PanelMenu.Button {
                 : null;
             window.meter.setValue(util, reset?.format('%m/%d %H:%M 초기화'), util, display, suffix);
         }
+    }
+
+    _updateGeminiPanelLabel() {
+        const hasQuota = !!(this._lastGeminiUsage?.primary || this._lastGeminiUsage?.secondary);
+        const showIcon = this._geminiIcon.visible;
+        const providerLabel = hasQuota ? 'Gemini' : 'Gemini —';
+        this._geminiTitle.visible = !showIcon || !hasQuota;
+        this._geminiTitle.text = showIcon ? '—' : providerLabel;
     }
 
     _scheduleCountdown() {
@@ -1010,9 +1033,10 @@ class CodexUsageIndicator extends PanelMenu.Button {
         return this._settings.get_string('usage-display');
     }
 
-    _updateUsageTitles() {
-        this._fiveHourMeter._name.text = '5시간 한도';
-        this._weeklyMeter._name.text = '주간 한도';
+    _updateUsageSubtitles() {
+        const remaining = this._usageDisplayMode() === 'remaining';
+        this._subtitle.text = remaining ? '남은 사용 가능량' : '사용한 양';
+        this._geminiSubtitle.text = remaining ? 'Antigravity CLI · 남은 양' : 'Antigravity CLI · 사용한 양';
     }
 
     _updateLastCheckedLabel(success) {

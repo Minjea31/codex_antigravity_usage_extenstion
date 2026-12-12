@@ -72,14 +72,13 @@
 }
 
 .codex-popup {
-    width: 320px;
     padding: 8px;
     spacing: 0;
 }
 
-.codex-popup-content {
-    width: 304px;
-    spacing: 0;
+.codex-menu-divider {
+    width: 1px;
+    background-color: rgba(128, 128, 128, 0.25);
 }
 
 .codex-header {
@@ -144,7 +143,6 @@
 }
 
 .codex-track {
-    width: 304px;
     height: 7px;
     border-radius: 99px;
     background-color: rgba(128, 128, 128, 0.3);

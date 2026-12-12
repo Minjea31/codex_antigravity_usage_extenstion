@@ -120,7 +120,7 @@ function fillPreferencesWindow(window) {
 
         const showIconRow = makeSwitchRow({
             title: '아이콘 표시',
-            subtitle: '상단 표시줄에 Codex 아이콘을 표시합니다',
+            subtitle: '상단 표시줄에 Codex와 Gemini 아이콘을 표시합니다',
         });
         settings.bind(
             'show-icon',

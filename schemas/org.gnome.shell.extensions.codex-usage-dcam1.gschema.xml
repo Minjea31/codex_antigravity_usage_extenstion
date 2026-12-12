@@ -22,9 +22,9 @@
       <description>Icon style: 'color' for the original colored icon, 'monochrome' for a desaturated monochrome icon</description>
     </key>
     <key name="show-icon" type="b">
-      <default>false</default>
-      <summary>Show icon</summary>
-      <description>Whether to show the Codex icon in the top bar</description>
+      <default>true</default>
+      <summary>Show provider icons</summary>
+      <description>Whether to show the Codex and Gemini icons in the top bar</description>
     </key>
     <key name="show-additional-limits" type="b">
       <default>true</default>
