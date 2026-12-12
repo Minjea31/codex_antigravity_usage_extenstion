@@ -433,7 +433,7 @@ class CodexUsageIndicator extends PanelMenu.Button {
 
         this._geminiWindows = [
             {key: 'primary', shortName: '5h', name: '5시간 한도'},
-            {key: 'secondary', shortName: '주간', name: '주간 한도'},
+            {key: 'secondary', shortName: 'weekly', name: '주간 한도'},
         ];
         for (const window of this._geminiWindows) {
             window.ring = new Ring();
