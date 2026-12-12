@@ -1,6 +1,27 @@
 const {Gio, GLib} = imports.gi;
 
 const TIMEOUT_SECONDS = 20;
+const WEB_USAGE_MAX_AGE_SECONDS = 180;
+
+function parseWebUsage(text, now = Math.floor(Date.now() / 1000)) {
+    const data = JSON.parse(text);
+    const age = now - data?.observedAt;
+    if (!Number.isInteger(data?.observedAt) || age < 0 || age > WEB_USAGE_MAX_AGE_SECONDS)
+        return {error: 'Gemini 웹 한도가 갱신되지 않았습니다'};
+
+    const usage = {};
+    for (const key of ['primary', 'secondary']) {
+        const window = data[key];
+        const utilization = window?.utilization;
+        if (!Number.isFinite(utilization) || utilization < 0 || utilization > 100)
+            throw new Error('Invalid Gemini web quota');
+        usage[key] = {
+            utilization,
+            resetLabel: typeof window.resetLabel === 'string' ? window.resetLabel.slice(0, 100) : null,
+        };
+    }
+    return usage;
+}
 
 function parseUsage(stdout) {
     const result = JSON.parse(stdout);
@@ -32,9 +53,14 @@ var GeminiUsage = class GeminiUsage {
         this._request = null;
     }
 
-    refresh(onResult) {
+    refresh(source, onResult) {
         if (this._request)
             return;
+
+        if (source === 'web') {
+            this._readWebUsage(onResult);
+            return;
+        }
 
         const localAgy = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'agy']);
         const agy = GLib.find_program_in_path('agy') ??
@@ -84,6 +110,29 @@ var GeminiUsage = class GeminiUsage {
         });
     }
 
+    _readWebUsage(onResult) {
+        const path = GLib.build_filenamev([GLib.get_user_cache_dir(), 'codex-antigravity-usage', 'gemini-web.json']);
+        const file = Gio.File.new_for_path(path);
+        const request = {cancellable: new Gio.Cancellable()};
+        this._request = request;
+        file.load_contents_async(request.cancellable, (file, result) => {
+            if (this._request !== request)
+                return;
+
+            this._request = null;
+            let usage;
+            try {
+                const [, contents] = file.load_contents_finish(result);
+                usage = parseWebUsage(new TextDecoder('utf-8').decode(contents));
+            } catch (error) {
+                usage = {error: error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)
+                    ? 'Chrome에서 Gemini 웹 한도 연결을 시작하세요'
+                    : 'Gemini 웹 한도를 읽을 수 없습니다'};
+            }
+            onResult(usage);
+        });
+    }
+
     stop() {
         const request = this._request;
         if (!request)
@@ -93,6 +142,6 @@ var GeminiUsage = class GeminiUsage {
         if (request.timeoutId)
             GLib.source_remove(request.timeoutId);
         request.cancellable.cancel();
-        request.process.force_exit();
+        request.process?.force_exit();
     }
 };

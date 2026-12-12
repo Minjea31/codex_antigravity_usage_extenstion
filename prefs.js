@@ -45,6 +45,18 @@ function fillPreferencesWindow(window) {
         refreshRow.activatable_widget = refreshSpin;
         generalGroup.add(refreshRow);
 
+        const geminiSources = ['antigravity', 'web'];
+        const geminiSourceRow = new Adw.ComboRow({
+            title: 'Gemini 한도 출처',
+            subtitle: '웹 한도는 Chrome 확장 연결이 필요합니다',
+            model: Gtk.StringList.new(['Antigravity CLI', 'Gemini 웹']),
+            selected: settings.get_string('gemini-source') === 'web' ? 1 : 0,
+        });
+        geminiSourceRow.connect('notify::selected', () => {
+            settings.set_string('gemini-source', geminiSources[geminiSourceRow.get_selected()]);
+        });
+        generalGroup.add(geminiSourceRow);
+
         const displayGroup = new Adw.PreferencesGroup({
             title: '상단 표시줄',
             description: '5시간·주간 사용 가능량의 표시 방법을 설정합니다',

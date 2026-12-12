@@ -5,7 +5,7 @@
   "shell-version": [
     "42"
   ],
-  "version": 3,
+  "version": 4,
   "url": "https://github.com/Minjea31/codex_antigravity_usage_extenstion",
   "settings-schema": "org.gnome.shell.extensions.codex-usage-dcam1"
 }

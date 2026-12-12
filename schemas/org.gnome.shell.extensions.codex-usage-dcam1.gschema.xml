@@ -16,6 +16,15 @@
       <summary>Usage value display</summary>
       <description>Whether to display used or remaining percentages</description>
     </key>
+    <key name="gemini-source" type="s">
+      <choices>
+        <choice value="antigravity"/>
+        <choice value="web"/>
+      </choices>
+      <default>'antigravity'</default>
+      <summary>Gemini usage source</summary>
+      <description>Use Antigravity CLI or the Gemini web app through Chrome</description>
+    </key>
     <key name="icon-style" type="s">
       <default>'color'</default>
       <summary>Icon style</summary>

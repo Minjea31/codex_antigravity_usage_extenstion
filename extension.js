@@ -357,6 +357,12 @@ class CodexUsageIndicator extends PanelMenu.Button {
                 this._updateUsageSubtitles();
                 this._renderFromLastUsage();
                 this._renderGemini();
+            } else if (key === 'gemini-source') {
+                this._geminiUsage.stop();
+                this._lastGeminiUsage = null;
+                this._updateUsageSubtitles();
+                this._renderGemini();
+                this._refreshGeminiUsage();
             } else if (key === 'show-additional-limits') {
                 this._renderFromLastUsage();
             }
@@ -632,11 +638,15 @@ class CodexUsageIndicator extends PanelMenu.Button {
         this._startTimer();
     }
 
-    _refreshUsage() {
-        this._geminiUsage.refresh(usage => {
+    _refreshGeminiUsage() {
+        this._geminiUsage.refresh(this._settings.get_string('gemini-source'), usage => {
             this._lastGeminiUsage = usage;
             this._renderGemini();
         });
+    }
+
+    _refreshUsage() {
+        this._refreshGeminiUsage();
 
         const codexHome = GLib.getenv('CODEX_HOME') ??
             GLib.build_filenamev([GLib.get_home_dir(), '.codex']);
@@ -968,7 +978,8 @@ class CodexUsageIndicator extends PanelMenu.Button {
             const reset = quota.resets_at
                 ? GLib.DateTime.new_from_iso8601(quota.resets_at, null)?.to_local()
                 : null;
-            window.meter.setValue(util, reset?.format('%m/%d %H:%M 초기화'), util, display, suffix);
+            const caption = quota.resetLabel ?? reset?.format('%m/%d %H:%M 초기화');
+            window.meter.setValue(util, caption, util, display, suffix);
         }
     }
 
@@ -1036,7 +1047,9 @@ class CodexUsageIndicator extends PanelMenu.Button {
     _updateUsageSubtitles() {
         const remaining = this._usageDisplayMode() === 'remaining';
         this._subtitle.text = remaining ? '남은 사용 가능량' : '사용한 양';
-        this._geminiSubtitle.text = remaining ? 'Antigravity CLI · 남은 양' : 'Antigravity CLI · 사용한 양';
+        const geminiSource = this._settings.get_string('gemini-source') === 'web' ? 'Gemini 웹' : 'Antigravity CLI';
+        const display = remaining ? '남은 양' : '사용한 양';
+        this._geminiSubtitle.text = `${geminiSource} · ${display}`;
     }
 
     _updateLastCheckedLabel(success) {

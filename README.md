@@ -7,8 +7,8 @@ GNOME 42 상단 표시줄에서 Codex와 Antigravity의 Gemini 모델 사용량�
 ```
 
 - Codex는 5시간·주간 한도를 표시합니다. PRO 계정에는 주간 한도만 표시됩니다. `5h(04:25)`는 5시간 한도가 초기화되기까지 4시간 25분 남았다는 뜻입니다.
-- Gemini 아이콘 옆에는 Antigravity CLI에서 조회한 Gemini 모델의 5시간(`5h`)·주간(`weekly`) 한도를 표시합니다. CLI가 반환하지 않는 한도는 `—`로 표시합니다. 메뉴에는 초기화 시각이 현지 시간으로 표시됩니다.
-- 드롭다운에는 왼쪽에 Codex, 오른쪽에 Antigravity CLI에서 조회한 Gemini 사용량이 표시됩니다. **Codex 사용량 페이지**는 ChatGPT 설정을 열고, **Gemini 웹 한도**는 브라우저에서 별도로 집계되는 Gemini 웹의 사용량 페이지를 엽니다. [Antigravity CLI 한도 안내](https://antigravity.google/docs/cli/commands/usage/) · [Gemini 웹 한도 안내](https://support.google.com/gemini/answer/16275805?hl=ko)
+- Gemini 아이콘 옆에는 선택한 출처의 5시간(`5h`)·주간(`weekly`) 한도를 표시합니다. 메뉴에 표시한 출처와 초기화 시간을 확인할 수 있습니다.
+- 드롭다운에는 왼쪽에 Codex, 오른쪽에 Gemini 사용량이 표시됩니다. **Codex 사용량 페이지**는 ChatGPT 설정을 열고, **Gemini 웹 한도**는 브라우저에서 Gemini 웹의 사용량 페이지를 엽니다. [Antigravity CLI 한도 안내](https://antigravity.google/docs/cli/commands/usage/) · [Gemini 웹 한도 안내](https://support.google.com/gemini/answer/16275805?hl=ko)
 - 기본 갱신 간격은 60초입니다. 메뉴를 열거나 **새로고침**을 눌러 즉시 조회할 수 있습니다.
 - 설정에서 잔여량·사용량, 게이지 표시 방식, 갱신 간격을 바꿀 수 있습니다. 게이지 색상은 잔여량 20% 이하에서 빨간색, 20% 초과 25% 이하에서 주황색, 25% 초과에서 초록색입니다.
 
@@ -64,11 +64,22 @@ gnome-extensions enable codex-usage@dcam1.github.io
 - **Codex가 조회되지 않음**은 Codex의 로그인 상태와 인증 파일 위치를 확인합니다. `CODEX_HOME`을 사용한다면 GNOME Shell 프로세스에서도 해당 환경 변수가 설정되어 있어야 합니다.
 - **Codex가 두 번 보임**은 Kevin Pita의 확장도 활성화되어 있는지 확인합니다. 해당 확장은 `gnome-extensions disable codex-usage@kevinpita.dev`로 끌 수 있습니다.
 
+## Gemini 웹 사용량 연결
+
+웹 한도는 Antigravity CLI 한도와 따로 집계됩니다. [Gemini 웹 페이지](https://gemini.google.com/usage)의 5시간·주간 한도를 GNOME에 표시하려면 로그인된 Google Chrome에 보조 확장을 로드합니다.
+
+1. 저장소 폴더에서 `./install.sh --gemini-web`을 실행합니다. 설치 스크립트가 Chrome 연결을 등록하고 GNOME의 Gemini 출처를 **Gemini 웹**으로 설정합니다.
+2. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켭니다. **압축해제된 확장 프로그램을 로드합니다**를 눌러 스크립트가 출력한 `gemini-web` 폴더를 선택합니다.
+3. Chrome에서 Gemini에 로그인합니다. 보조 확장은 전용 한도 탭을 백그라운드에서 열고 1분마다 갱신합니다. 그 탭을 닫았다면 Chrome의 **Gemini Web Usage for GNOME** 아이콘을 눌러 다시 엽니다.
+4. 확장을 업데이트했다면 GNOME Shell을 다시 불러옵니다. Chrome 보조 확장이 이미 로드되어 있으면 `chrome://extensions`의 해당 확장에서 새로고침을 누릅니다.
+
+GNOME 설정의 **Gemini 한도 출처**에서 Antigravity CLI와 Gemini 웹을 선택할 수 있습니다. 웹 데이터가 3분 넘게 갱신되지 않으면 마지막 갱신 상태를 메뉴에 표시합니다.
+
 ## 계정 정보와 통신
 
 Codex 인증 토큰은 `chatgpt.com`의 `/backend-api/wham/usage`와 `/backend-api/wham/rate-limit-reset-credits` 조회에 사용합니다. 서비스 변경이나 세션 만료 시 조회가 중단될 수 있습니다.
 
-Gemini 사용량은 로컬에서 `agy usage --json`을 실행한 결과에서 읽습니다. Google 계정 인증은 Antigravity CLI가 처리합니다. 설치 스크립트는 확장 실행에 필요한 파일과 라이선스 고지만 복사합니다.
+Antigravity CLI 출처는 로컬의 `agy usage --json` 결과를 읽으며 인증은 CLI가 처리합니다. 웹 출처에서는 Chrome 보조 확장이 사용량 페이지에 표시된 두 비율과 초기화 문구만 읽어 이 컴퓨터의 캐시에 기록합니다. Chrome이 Google 로그인 세션을 관리합니다.
 
 ## 출처와 라이선스
 

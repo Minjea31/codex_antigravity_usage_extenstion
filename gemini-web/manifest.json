@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini Web Usage for GNOME",
+  "version": "1.0.0",
+  "description": "Send the Gemini web usage percentages to the GNOME panel on this computer.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAigoOzucOuJssw7Ov/1jBmYeft+tTA1USjZ7wvuT4kGEaplB9aqyjTwii7J1HG2A0QuW6/U7/kzJnV9n+OaRtoi3vykdmlb12Gf8ce/MuPTsaRSQR/gn7bhZvQuhdM1gg/3tqQblHw5ML1f5F/YgL7OYwnZMc0/R44zfkRMTgZTCdsk/R0k1DA4kGAwkc1EiE5eJfz3mcRezS0Vwswm0ybMlQxlq5IVfcEbtpydVZ/rnbMWUOYF/R0ADs8ql8XBs6+4sbCFN/d58NxUUxQTAJKGIhZ8sLVugMht+SuCkKguJBP+fmCn+O0NH0oXc10ObtElmPMduXPp+4HIQ0ao2ZMQIDAQAB",
+  "permissions": ["alarms", "nativeMessaging", "storage"],
+  "host_permissions": ["https://gemini.google.com/*"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_title": "Gemini 웹 한도 새로고침"},
+  "content_scripts": [
+    {
+      "matches": ["https://gemini.google.com/usage*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
